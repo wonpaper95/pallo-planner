@@ -7,6 +7,7 @@ body:not(.jcv) #jcView { display: none; }
 #jcView .jctabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
 #jcView .jctabs button { padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--sub); font: inherit; font-weight: 600; cursor: pointer; }
 #jcView .jctabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+#jcView .jctabs .jcsplit { border-style: dashed; background: none; color: var(--accent); font-weight: 600; } /* ＋ 평일오후 2팀 추가 (#68) */
 #jcView .jcpanel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
 #jcView h3 { font-size: 14px; margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 #jcView h3 .mut, #jcView h4 .mut, #jcView summary .mut { font-weight: 400; font-size: 12px; }

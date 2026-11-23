@@ -129,7 +129,7 @@ function shell() {
     <div class="fnrow">${admin() ? `<select id="fnTeam">${teams.map((t) => `<option value="${t.id}" ${t.id === FN.team ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : ""}
       <button class="btn ghost" data-act="prev">‹</button><b class="fnym">${ymLabel(FN.month)}</b><button class="btn ghost" data-act="next">›</button>
       ${FN.month !== ymNow() ? `<button class="btn ghost" data-act="now">이번 달</button>` : ""}</div></div>
-  <div class="fnrow fntools"><span id="fnSync" class="mut"></span>${jo() ? "" : `<button class="btn ghost" data-act="sync" title="지금 시트와 맞춰요 (평소엔 5분마다 자동). 플래너에서 고친 건 시트로, 시트의 새 줄·빈 칸은 플래너로, 플래너 값과 다른 칸은 🔀 표시">🔄 지금 맞추기</button>`}${admin() ? `<button class="btn ghost" data-act="cfg">⚙️ 시트 설정</button>` : ""}
+  <div class="fnrow fntools"><span id="fnSync" class="mut"></span>${jo() ? "" : `<button class="btn ghost" data-act="sync" title="지금 시트와 맞춰요 (평소엔 5분마다 자동). 플래너에서 고친 건 시트로, 시트의 새 줄·빈 칸은 플래너로, 플래너 값과 다른 칸은 🔀 표시">🔄 지금 맞추기</button>`}${jo() ? "" : `<button class="btn ghost" data-act="trash" title="이 달에 지운 줄 보기 · 되살리기 (지운 바로 뒤엔 ${MK}Z 로도 돼요)">🗑 지운 줄</button>`}${admin() ? `<button class="btn ghost" data-act="cfg">⚙️ 시트 설정</button>` : ""}
     <input id="fnQ" type="search" placeholder="🔍 이름·전화번호·사용처 찾기" value="${esc(FN.q)}"></div>
   ${canEdit() ? helpHtml() : ""}<div id="fnBody"></div>`;
 }
@@ -142,6 +142,7 @@ function helpHtml() {
     <li><b>복사</b> ${k(MK + "C")} → 고른 범위가 복사돼요 (안 골랐으면 누른 칸 하나, 점선 표시). 줄 전체는 그 줄 칸에서 ${k(MK + "Shift+C")}. 칸 글자 일부만은 마우스로 글자를 끌어서 고른 뒤 ${k(MK + "C")}</li>
     <li><b>붙이기</b> 붙일 칸에서 ${k(MK + "V")} → 그 칸부터 옆 칸·아래 줄로 채워져요 (▾ 고르는 칸도 돼요). 줄이 모자라면 새 줄을 넣고, 이미 적힌 칸을 여러 개 덮을 땐 먼저 물어봐요. 구글 시트에서 복사한 범위도 돼요 (줄 전체면 첫 칸부터)</li>
     <li><b>줄 넣기</b> 줄 오른쪽 끝 ${k("＋")} = 바로 아래에 빈 줄 (칸에서 ${k(MK + "Enter")}) · ${k("⧉")} = 이 줄을 복사해서 바로 아래에 (${k(MK + "Shift+Enter")}) · ${k("🗑")} = 줄 지우기 (시트에서도 지워져요). 여러 줄을 끌어서 고른 뒤 그 안의 ${k("🗑")} 를 누르면 고른 줄을 한 번에 지워요</li>
+    <li><b>지운 줄 되살리기</b> 지운 바로 뒤 ${k(MK + "Z")} (칸 밖에서) · 지난 것은 위 ${k("🗑 지운 줄")} 에서 골라 되살려요 (시트에도 다시 써져요)</li>
     <li><b>칸 옮기기</b> ${k("↑")}${k("↓")} 위아래 줄 · ${k("Enter")} 아래 줄 (${k("Shift+Enter")} 위) · ${k("←")}${k("→")} 글 끝에서 옆 칸</li>
     <li><b>저장</b> 칸을 고치면 바로 저장되고 몇 초 뒤 우리 재무 시트로 넘어가요. 시트에 적은 건 5분마다 들어와요</li>
     <li><b>🔀 시트와 플래너가 다를 때</b> 플래너가 기준이에요 — 시트에서 이미 적힌 칸을 고치면 5분 안에 플래너 값으로 자동으로 되돌아가요 (고치려면 플래너에서). 시트에서 빈 칸을 채운 건 플래너로 들어와요. 시트에서 새로 적은 줄·지운 줄만 위에 알려 줘요</li>
@@ -395,7 +396,27 @@ async function delRow(id) {
   const { error } = await sb.from("fin_rows").update({ deleted_at: new Date().toISOString() }).in("id", rs.map((r) => r.id));
   if (fail(error)) return;
   const gone = new Set(rs.map((r) => r.id));
-  edits++; FN.rows = FN.rows.filter((x) => !gone.has(x.id)); FN.sel = null; render(); queueSync();
+  edits++; FN.rows = FN.rows.filter((x) => !gone.has(x.id)); FN.sel = null; FN.lastDel = [...gone]; render(); queueSync();
+  toast(`🗑 ${gone.size}줄 지웠어요 — 되살리려면 ${MK}Z 또는 [🗑 지운 줄]`);
+}
+// ♻️ 지운 줄 되살리기 (신고 원빈 #67: 🗑 뒤 ⌘Z 가 안 됨). deleted_at 만 비우면 트리거(0107)가 synced_at 도 비움 → 다음 맞추기 때 시트 끝에 다시 붙음 ('시트에서 지운 줄' 표시 안 뜸)
+async function restoreRows(ids) {
+  const { error } = await sb.from("fin_rows").update({ deleted_at: null }).in("id", ids);
+  if (fail(error)) return false;
+  edits++; FN.lastDel = null; toast(`♻️ ${ids.length}줄 되살렸어요`); await FN.load(); queueSync(); return true;
+}
+async function trashDlg() {
+  const dlg = document.getElementById("fnTrash") ?? document.body.appendChild(Object.assign(document.createElement("dialog"), { id: "fnTrash", className: "fndlg" }));
+  const { data, error } = await sb.from("fin_rows").select("id, kind, vals, updated_by, deleted_at").eq("team_id", FN.team).eq("month", FN.month).not("deleted_at", "is", null).order("deleted_at", { ascending: false }).limit(200);
+  if (fail(error)) return;
+  const when = (s) => new Date(s).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const amt = (r) => { const n = toNum(r.vals[r.kind === "sale" ? "매출" : "금액"]); return n === null ? "" : ` · ${won(n)}`; };
+  dlg.innerHTML = `<form method="dialog"><h3>🗑 ${ymLabel(FN.month)} 지운 줄 <small class="mut">${data.length ? `${data.length}줄 · 최근 지운 순` : ""}</small></h3>
+    ${data.length ? `<ul class="fntrash">${data.map((r) => `<li><span><b>${esc(whoOf(r))}</b>${esc(amt(r))}<br><small class="mut">${esc(r.updated_by || "?")} · ${when(r.deleted_at)} 지움</small></span><button type="button" class="btn ghost" data-undel="${r.id}">♻️ 되살리기</button></li>`).join("")}</ul>` : `<p class="mut">이 달에 지운 줄이 없어요</p>`}
+    <p class="mut">되살리면 원래 자리로 돌아오고 구글 시트에도 다시 써져요 (시트에선 맨 아래에). 칸 내용을 고쳐서 사라진 건 여기 없어요 — 구글 시트 <b>파일 › 버전 기록</b>에서 볼 수 있어요.</p>
+    <menu><button class="btn ghost">닫기</button></menu></form>`;
+  dlg.onclick = async (e) => { const b = e.target.closest("[data-undel]"); if (!b) return; b.disabled = true; if (await restoreRows([b.dataset.undel])) b.closest("li").remove(); else b.disabled = false; };
+  dlg.showModal();
 }
 
 // 📎 첨부: 대표 = 목록·열기·올리기·지우기 / 매니저 = 올리기만 (올린 뒤에도 못 엶)
@@ -456,9 +477,10 @@ function cfgDlg() {
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("#fnView [data-act]"); if (!b) return;
   const a = b.dataset.act;
-  if (a === "prev" || a === "next" || a === "now") { if (pend.size) { clearTimeout(queueSync.t); for (const [t, m] of pend.values()) syncNow(false, t, m); pend.clear(); } FN.f = {}; FN.month = a === "now" ? ymNow() : ymAdd(FN.month, a === "prev" ? -1 : 1); FN.shell = ""; return FN.load(); }
+  if (a === "prev" || a === "next" || a === "now") { if (pend.size) { clearTimeout(queueSync.t); for (const [t, m] of pend.values()) syncNow(false, t, m); pend.clear(); } FN.f = {}; FN.lastDel = null; FN.month = a === "now" ? ymNow() : ymAdd(FN.month, a === "prev" ? -1 : 1); FN.shell = ""; return FN.load(); }
   if (a === "sync") return syncNow(true);
   if (a === "cfg") return cfgDlg();
+  if (a === "trash") return trashDlg();
   if (a === "add") return addRow(b.dataset.kind, b.dataset.sec);
   if (a === "del") return delRow(b.dataset.id);
   if (a === "neg") { const r = FN.rows.find((x) => x.id === b.dataset.id), n = r && toNum(r.vals.매출); if (n > 0 && (await patchRow(r, { 매출: -n }))) { render(); } return; } // patchRow 가 시트 동기화도 걸어 둠
@@ -476,7 +498,7 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.matches("#fnView select[data-f]")) { FN.f[e.target.dataset.f] = e.target.value; return render(); }
-  if (e.target.id === "fnTeam") { FN.team = +e.target.value; try { localStorage.setItem("fn-team", FN.team); } catch {} FN.shell = ""; return FN.load(); }
+  if (e.target.id === "fnTeam") { FN.team = +e.target.value; FN.lastDel = null; try { localStorage.setItem("fn-team", FN.team); } catch {} FN.shell = ""; return FN.load(); }
   if (e.target.matches("#fnView input[data-id], #fnView select[data-id]")) { saveCell(e.target); if (e.target.tagName === "SELECT") { e.target.className = `fnchip ${chip(e.target.dataset.k, e.target.value)}`; if (e.target.dataset.k === "결제수단") e.target.closest("tr")?.classList.toggle("fnstep", e.target.value === "스탭페이"); } }
 });
 document.addEventListener("focusout", (e) => { if (e.target.dataset?.pend && e.target.matches("#fnView input[data-id]")) { delete e.target.dataset.pend; saveCell(e.target); } });
@@ -535,6 +557,10 @@ document.addEventListener("keydown", (e) => {
   const to = list[list.indexOf(t) + (dy || dx)];
   if (!to) { if (k === "Enter") t.blur(); return; }
   e.preventDefault(); to.focus(); to.select?.(); to.scrollIntoView({ block: "nearest", inline: "nearest" });
+});
+document.addEventListener("keydown", (e) => { // ⌘Z (칸 밖) = 방금 🗑 지운 줄 되살리기. 칸 안에선 평소처럼 글자 되돌리기
+  if (view !== "fn" || !FN.lastDel?.length || !(e.ctrlKey || e.metaKey) || e.shiftKey || !(e.code === "KeyZ" || e.key.toLowerCase() === "z") || document.activeElement?.matches?.("input, select, textarea") || document.querySelector("dialog[open]")) return;
+  e.preventDefault(); restoreRows(FN.lastDel);
 });
 document.addEventListener("focusout", (e) => { if (dirty && e.target.matches("#fnView input")) setTimeout(() => { if (dirty && !V().contains(document.activeElement)) { dirty = false; FN.load(); } }, 300); });
 })();

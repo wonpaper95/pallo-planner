@@ -10,7 +10,10 @@ const LANGS = ["일본어", "중국어"];
 const SLOTS = ["10:40~13:10", "10:40~16:10(휴게1시간)", "17:40~20:10", "18:40~22:10", "19:40~22:10"];
 const KD = ["일", "월", "화", "수", "목", "금", "토"];
 // 📖 리딩 확인(신고 은서 11-15): 페이지마다 시간대 — 일중점 기준 고정 (지점마다 다르면 시간대 표로 옮기기). 날짜 칸이라 밤 12시가 지나면 오늘 칸은 새로 비어 시작
-const READ_SLOTS = { am: ["11:00"], pm: ["18:00", "20:00"], we: ["11:00", "14:00"] };
+const READ_SLOTS = { am: ["11:00"], pm: ["18:00", "20:00"], pm2: ["18:00", "20:00"], we: ["11:00", "14:00"] };
+// 평일오후 1팀·2팀 (신고 원빈·구미 #68, DB 0106): 2팀 할일이 있는 지점만 탭이 둘로. 2팀 할일을 다 지우면 다시 [평일오후] 하나
+const hasPm2 = () => JC.tasks.some((t) => t.page === "pm2");
+const pages = () => hasPm2() ? PAGES.flatMap((p) => p[0] === "pm" ? [["pm", "평일오후 1팀"], ["pm2", "평일오후 2팀"]] : [p]) : PAGES;
 const LEVELS = ["1레벨", "2레벨", "3레벨", "4레벨"];
 const SECS = [["🔥 우선순위", "red"], ["⏰ 오늘 하루 끝낼 일", "yellow"]]; // 할일 칸 나누기(신고 은서 11-15): 새 칸 = ■ 구간 제목 줄 (기존 기능) + 강조 색
 const slotLabel = (s) => `${+s.split(":")[0]}시${s.endsWith(":00") ? "" : ` ${s.split(":")[1]}분`}`;
@@ -49,6 +52,7 @@ JC.load = async function () {
   if (fail(c.error)) return;
   if (t !== JC.team) return; // 그 사이 지점 바꿈
   Object.assign(JC, { names: n.data, tasks: tk.data, memos: me2.data, subs: s.data, links: l.data, photos: ph.data, reads: rd.data ?? [], readsDay: today(), cells: new Map(c.data.map((x) => [`${x.task_id}|${x.day}`, x.names])) });
+  if (JC.page === "pm2" && !hasPm2()) JC.page = "pm"; // 2팀이 없는 지점(대표가 지점 바꿈·2팀 할일 다 지움)
   render();
   listen();
 };
@@ -64,9 +68,20 @@ function listen() {
   setInterval(() => view === "jc" && JC.readsDay && JC.readsDay !== today() && !JC.editTask && JC.load(), 60000); // 밤 12시를 넘겨 켜 둔 화면 → 오늘 리딩 확인이 새로 비어 시작
 }
 
+// ＋ 평일오후 2팀: 지금 평일오후 할일(■ 칸·강조 색 포함)을 2팀에 복사해서 시작 — 담당 이름표·메모·리딩은 따로
+async function splitPm() {
+  const src = JC.tasks.filter((t) => t.page === "pm").sort(bySort);
+  if (!src.length) return toast("평일오후 할일을 먼저 적어 주세요");
+  if (!confirm("평일오후 체크리스트를 1팀 · 2팀으로 나눌까요?\n\n· 지금 평일오후 내용은 [평일오후 1팀]으로 그대로 남아요\n· [평일오후 2팀]은 지금 할일 목록을 복사해서 시작해요 (담당 조교 이름표·메모는 빼고)\n· 2팀 할일을 다 지우면 다시 하나로 돌아가요")) return;
+  const { error } = await sb.from("jc_tasks").insert(src.map((t) => ({ team_id: JC.team, page: "pm2", body: t.body, mark: t.mark ?? "", sort: t.sort })));
+  if (fail(error)) return;
+  JC.page = "pm2"; try { localStorage.setItem("jc-page", "pm2"); } catch {}
+  toast("✅ 평일오후 2팀 체크리스트를 만들었어요"); await JC.load(); renderGrid(true);
+}
+
 // 입력칸(폼)은 지점·페이지 바뀔 때만 새로 그림 → 실시간 새로고침에 적던 글자가 안 날아감
 function render() {
-  const key = `${JC.team}|${JC.page}|${admin()}`;
+  const key = `${JC.team}|${JC.page}|${admin()}|${hasPm2()}`;
   if (JC.shell !== key) { JC.shell = key; V().innerHTML = shell(); }
   V().querySelectorAll("[data-pg]").forEach((b) => b.classList.toggle("on", b.dataset.pg === JC.page));
   if (JC.page === "links") return renderLinks();
@@ -74,7 +89,8 @@ function render() {
   renderSubOpts(); renderSubs(); renderReads(); renderMemos(); renderNames(); renderGrid();
 }
 function shell() {
-  const tabs = `<nav class="jctabs">${PAGES.map(([id, label]) => `<button data-pg="${id}">${label}</button>`).join("")}</nav>`;
+  const split = JC.page === "pm" && !hasPm2() && !jo() ? `<button type="button" class="jcsplit" data-act="pm2" title="평일오후 체크리스트를 1팀·2팀으로 나눠요">＋ 평일오후 2팀 추가</button>` : "";
+  const tabs = `<nav class="jctabs">${pages().map(([id, label]) => `<button data-pg="${id}">${label}</button>`).join("")}${split}</nav>`;
   const top = `<div class="jcbar"><h2>✅ 조교체크리스트 <small class="mut">지점 공용 · 실시간</small></h2>
     ${admin() ? `<select id="jcTeam">${teams.map((t) => `<option value="${t.id}" ${t.id === JC.team ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : ""}</div>`;
   if (JC.page === "links") return top + tabs + `<section class="jcpanel"><h3>링크 모음</h3>
@@ -363,6 +379,7 @@ function bind() {
     const b = e.target.closest("[data-act]"); if (!b) return;
     const act = b.dataset.act, id = +b.closest("[data-id]")?.dataset.id;
     if (act === "today") return scrollToday(v.querySelector(".jcscrollx"), true);
+    if (act === "pm2") return splitPm();
     if (act === "cell") return openCell(b);
     if (act === "tomove") return openMove(b, +b.closest("tr[data-task]").dataset.task);
     if (act === "mksec") return makeSections();

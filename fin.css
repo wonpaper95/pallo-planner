@@ -125,3 +125,8 @@ body:not(.fnv) #fnView { display: none; }
 #fnView .fntbl td.fnflip input { min-width: 0; }
 #fnView .fntbl td.fnflip button { flex: none; border: 1px solid #e67e22; background: #fff4e6; color: #a0460b; border-radius: 5px; font-size: 11px; font-weight: 700; padding: 1px 4px; cursor: pointer; }
 #fnView .fnfsel { padding: 4px 8px; font-size: 14px; border: 1px solid var(--line, #ccc); border-radius: 6px; background: transparent; color: inherit; } #fnView .fnfsel.on { background: #493087; color: #fff; border-color: #493087; }
+/* 🗑 지운 줄 되살리기 (#67) */
+.fndlg .fntrash { list-style: none; padding: 0; margin: 0 0 12px; max-height: 60vh; overflow-y: auto; font-size: 14px; }
+.fndlg .fntrash li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); line-height: 1.5; }
+.fndlg .fntrash li small { font-size: 13px; }
+.fndlg .fntrash .btn { flex: none; white-space: nowrap; }
