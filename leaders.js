@@ -196,7 +196,7 @@ function certTable() {
 // 🔁 서브리더 (대기·대타 풀): 반 없이 빈자리·결석을 채움 · 대타는 출석 칸 '대타' 이름으로 자동 집계 · ⭐ 승격 후보 → ✏️ 에서 구분을 리더로
 function subTable(sm, gone = false) { // gone: 👋 그만둔 서브·대기만 (접힌 칸용)
   const [from, to] = range(), m3 = [LDC.addMonths(sm, -2), LDC.addMonths(sm, -1), sm];
-  const rs = LD.rows.filter((r) => (isSub(r) || (gone && isHold(r))) && LDC.activeIn(r, from, to) && LDC.goneBy(r, today(), to) === gone).sort((a, b) => (b.promote - a.promote) || m3.reduce((n, m) => n + cov(b, m) - cov(a, m), 0));
+  const rs = LD.rows.filter((r) => (isSub(r) || (gone && isHold(r))) && LDC.activeIn(r, from, LDC.showTo(to, today())) && LDC.goneBy(r, today(), to) === gone).sort((a, b) => (b.promote - a.promote) || m3.reduce((n, m) => n + cov(b, m) - cov(a, m), 0));
   const body = rs.map((r) => { const c3 = m3.reduce((n, m) => n + cov(r, m), 0);
     return `<tr data-id="${r.id}" class="${r.end_day ? "gone" : ""}">${nameCell(r).replace("</b>", `</b>${r.kind === "wait" ? ` <span class="mut">⏳ 대기</span>` : ""}`)}<td class="nt ed1" data-f="avail" title="누르면 가능 요일·시간 적기">${r.avail ? esc(r.avail) : `<span class="addh">+ 가능 시간</span>`}</td>`
       + `<td class="sd ed1${sdCls(r)}" data-f="start_day" title="누르면 첫 시작일 고치기${sdCls(r) ? " — 첫 수업이 곧이에요, 미리 챙기기" : ""}">${r.start_day ? esc(r.start_day) : `<span class="addh">+ 날짜</span>`}${LDC.dPlus(r.start_day, today()) ? `<b class="dp">${LDC.dPlus(r.start_day, today())}</b>` : ""}${birthLine(r)}</td>`
@@ -314,9 +314,9 @@ function holdBlock() {
 }
 const goneWrap = (inner) => (inner ? `<details class="ldgoneb"${LD.goneOpen ? " open" : ""}><summary><h3>👋 그만둔 리더 <span class="mut">표에서 빠졌어요 · 출석·근속 기록은 그대로 남아요 · ↩️ 누르면 다시 활동</span></h3></summary>${inner}</details>` : "");
 const goneListen = () => V().querySelector(".ldgoneb")?.addEventListener("toggle", (e) => { LD.goneOpen = e.target.open; }); // 출석 누를 때 다시 그려도 펼친 채로
-const whereOf = (r, td) => [...new Set(same(r).filter((x) => LDC.activeIn(x, td, td)).map((x) => { const w = LDC.subWhen(x); return (x.kind === "leader" ? [x.grp, x.slot] : [w.grp, w.time]).filter(Boolean).join(" "); }).filter(Boolean))].join(" · ") || "–";
+const whereOf = (r, td) => [...new Set(same(r).filter((x) => LDC.activeIn(x, td, LDC.showTo(td, td))).map((x) => { const w = LDC.subWhen(x); return (x.kind === "leader" ? [x.grp, x.slot] : [w.grp, w.time]).filter(Boolean).join(" "); }).filter(Boolean))].join(" · ") || "–";
 function renderFlat() {
-  const td = today(), soon = W.add(td, 3), rs = people(LD.rows.filter((r) => isPerson(r) && !isHold(r) && LDC.activeIn(r, td, soon) && !LDC.goneBy(r, td)));
+  const td = today(), soon = LDC.showTo(td, td), rs = people(LD.rows.filter((r) => isPerson(r) && !isHold(r) && LDC.activeIn(r, td, soon) && !LDC.goneBy(r, td)));
   const on = new Set(rs.map((r) => r.name)), goneRs = people(LD.rows.filter((r) => isPerson(r) && LDC.goneBy(r, td) && !on.has(r.name))).sort((a, b) => b.end_day.localeCompare(a.end_day)); // 👋 그만둔 사람은 맨 아래 접힌 칸 (제안 은서 #42)
   const row = (r) => `<tr data-id="${r.id}">${nameCell(r)}<td>${KIND_L[r.kind] ?? ""}${r.end_day ? ` <button class="endb back" data-endback title="${md(r.end_day)} 그만둠 취소 — 다시 활동">↩️</button>` : ""}</td><td>${esc(whereOf(r, td))} <button class="slotedit" data-ldedit title="요일·시간대 고치기">✏️</button></td><td>${esc(lvTxt(r.level)) || "–"}</td>`
     + `${rapOn() ? `<td class="ed1" data-f="birth" title="누르면 생년월일 적기">${birthOf(r) ? esc(birthOf(r)) : `<span class="addh">+ 적기</span>`}</td>` : ""}`
@@ -334,7 +334,7 @@ function renderList() {
   if (LD.view !== "slot") return renderFlat();
   const [from, to] = range(), sm = statMonth(), td = today();
   const months = [LDC.addMonths(LD.anchor, -2), LDC.addMonths(LD.anchor, -1), LDC.monthStart(LD.anchor)];
-  const soon = to >= today() && W.add(today(), 3) > to ? W.add(today(), 3) : to; // 이번 달 끝인데 3일 안에 시작할 리더도 미리 보이게 (첫 시작일 노랑)
+  const soon = LDC.showTo(to, td); // 이번 달·앞으로 보는 중이면 첫 시작일이 아직 안 온 리더도 보이게 (첫 시작일 D-n)
   const vis = LD.rows.filter((r) => !isHold(r) && LDC.passFilter(r, LD.filter) && LDC.activeIn(r, from, soon)); // 🔎 평일 오전·오후·주말·월수·화목 필터 · 📅 그 기간에 활동한 리더만 (시작 전·그만둔 뒤 달엔 안 보임)
   const leaders = vis.filter(isLeader), staff = vis.filter((r) => r.kind === "staff");
   const live = vis.filter((r) => !r.end_day || r.end_day > LDC.monthEnd(sm)), smEnd = LDC.monthEnd(sm);

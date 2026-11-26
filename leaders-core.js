@@ -121,6 +121,8 @@ const LDC = {
   goneBy(r, today, upto = today) {
     return !!r.end_day && r.end_day <= today && r.end_day <= upto;
   },
+  // 📅 보는 기간이 지금·앞으로면 첫 시작일이 아직 안 온 리더도 보이게 (마야 신고: 12-01 시작 리더를 넣었는데 11월 보드에서 사라짐). 지난 기간은 그대로
+  showTo: (to, today) => (to >= today ? "9999-12-31" : to),
   activeIn(r, from, to) {
     const s = LDC.parseDay(r.start_day);
     return (!s || s <= to) && (!r.end_day || r.end_day >= from);
