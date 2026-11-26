@@ -250,6 +250,10 @@ body.off-drag .grip, body.off-star .star { visibility: hidden; overflow: hidden;
 .row input[type=checkbox] { width: 18px; height: 18px; margin: 3px 0 0 2px; accent-color: var(--blue); cursor: pointer; }
 .row textarea { width: 100%; resize: none; border: 0; background: transparent; padding: 0; line-height: 1.5; overflow: hidden; outline: none; min-height: 22px; }
 .row.done textarea { color: var(--sub); }
+.row .tw { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; min-width: 0; } .row .tw textarea { flex: 1 1 160px; min-width: 0; } /* 폰처럼 좁으면 제목이 배지 아래 줄로 넓게 */
+.row .stt { flex: none; font: inherit; font-size: 14px; font-weight: 800; line-height: 20px; padding: 1px 9px; border-radius: 99px; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer;
+  color: var(--blue); background: color-mix(in srgb, var(--blue) 13%, var(--bg)); border: 1.5px solid color-mix(in srgb, var(--blue) 45%, transparent); }
+.row .stt:hover { background: color-mix(in srgb, var(--blue) 22%, var(--bg)); } /* 끝낸 일도 흐리지 않음 — 하루 시간 흐름을 한눈에 */
 .row .star { font-size: 17px; line-height: 22px; border-radius: 4px; color: var(--sub); opacity: .35; }
 .row .star:hover { background: var(--line); opacity: 1; }
 .row:hover .star { opacity: .8; }
@@ -1913,9 +1917,11 @@ $("#tuDlg").onclick = async (e) => {
 function quickBtns(t) {
   const st = t.start_time?.slice(0, 5), est = t.estimate_min;
   if (t.done && !st && !est) return "";
-  return `<button class="qb ${st ? "" : "empty"}" data-act="start" title="업무 시작시간">🕐${st ? ` ${st}(시작!)` : ""}</button>`
+  return (st ? "" : `<button class="qb empty" data-act="start" title="업무 시작시간">🕐</button>`) // 정한 시작시간은 제목 앞 배지(stBadge)로 (11-26 사용자 요청)
     + `<button class="qb ${est ? "" : "empty"}" data-act="est" title="예상 소요시간">${t.countdown && est ? "⏰" : "⏳"}${est ? ` ${minLabel(est)} 해결목표` : ""}</button>`;
 }
+// 🕐 시작시간 = 할 일 제목 맨 앞 굵은 배지 (11-26 사용자: 앞부분에·더 잘 보이게). 누르면 시간 고르기
+const stBadge = (t) => { const st = t.start_time?.slice(0, 5); return st ? `<button class="stt" data-act="start" title="업무 시작시간 (누르면 바꾸기)">🕐 ${st}</button>` : ""; };
 let popFor = null;
 function openPop(anchor, t, kind) {
   const pop = $("#pop");
@@ -2082,7 +2088,7 @@ function rowHtml(t) {
   return `<div class="row ${t.done ? "done" : ""} ${t.must_do ? "hot" : t.important ? "imp" : t.report ? "rep" : ""} ${W.inFocus(t.start_time, focusOf()) ? "focus" : ""}" data-id="${t.id}">
     <span class="grip" aria-label="끌어서 다른 날로 옮기기" title="끌어서 옮기기">⠿</span>
     <input type="checkbox" ${t.done ? "checked" : ""} aria-label="완료">
-    <textarea rows="1" placeholder="할 일 입력" ${assignedToMe(t) ? "readonly" : ""}>${esc(t.title)}</textarea>
+    <div class="tw">${stBadge(t)}<textarea rows="1" placeholder="할 일 입력" ${assignedToMe(t) ? "readonly" : ""}>${esc(t.title)}</textarea></div>
     <div class="meta">${marks(t)}${quickBtns(t)}${timeBtn(t)}${REF.btn(t)}${chip(t)}${t.report || t.done ? "" : `<button class="qb rpb empty" data-act="rep" title="보고 받을 일로 표시">📥</button>`}</div>
     <button class="star ${t.important ? "on" : ""}" data-act="star" aria-label="${t.important ? "중요 끄기" : "중요 표시"}" title="중요">${t.important ? "★" : "☆"}</button>
     <button class="more" data-act="open" aria-label="자세히">⋯</button></div>`;
