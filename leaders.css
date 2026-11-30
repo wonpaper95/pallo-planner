@@ -304,3 +304,4 @@ body.is-assist #ldView .ldday .tdc { grid-template-columns: repeat(auto-fill, mi
 #ldView .ldjump { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 #ldView .ldholdblk { margin-top: 18px; }
 @media (max-width: 380px) { #ldView .ldday .cfr { flex: 0 1 100%; flex-wrap: wrap; justify-content: flex-end; margin-left: 0; } } /* 📱 좁은 폰: 체크 버튼 줄이 화면 밖으로 안 나가게 */
+#ldView .sbc .sbed { margin-left: 2px; font-size: 13px; opacity: .55; } #ldView .sbc .sbed:hover { opacity: 1; } /* 보드 서브 칸 ✏️ 고치기·지우기 (은서 #70) */

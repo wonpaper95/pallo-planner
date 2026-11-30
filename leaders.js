@@ -291,7 +291,7 @@ function dayPage(g) {
     const need = rs.filter((r) => r.status === "구해야 함").length;
     return `<section class="ldblk ldcard"><h3>${g} ${esc(t || "시간 미정")} <span class="mut">${rs.length}팀</span>${need ? ` <span class="ldneed">🔴 ${need}</span>` : ""}</h3><table>`
       + rs.map((r) => `<tr data-id="${r.id}" class="${r.status === "구해야 함" ? "need" : ""}"><td class="lvc">${esc(lvTxt(r.level)) || "–"}</td><td class="nm">${r.status === "구해야 함" ? `<span class="ldneed">🔴 ${nameEd(r.name === VACANT ? "빈자리" : esc(r.name))}</span>` : `<b>${nameEd(esc(r.name))}</b>`}${LDC.langOf(r.slot) ? `<span class="lg">${LDC.langCode(r.slot)}</span>` : ""}${tel(r)}${noteLine(r)}</td>${editTd}</tr>`).join("")
-      + (ss.length ? `<tr class="subrow"><td class="lvc">서브</td><td class="nm" colspan="2">${ss.map((s) => `<span class="sbc" data-id="${s.id}">${nameEd(esc(s.name))}${tags(s)}${tel(s)}${noteLine(s)}</span>`).join("")}</td></tr>` : "") + `</table></section>`; }).join("");
+      + (ss.length ? `<tr class="subrow"><td class="lvc">서브</td><td class="nm" colspan="2">${ss.map((s) => `<span class="sbc" data-id="${s.id}">${nameEd(esc(s.name))}${tags(s)}${tel(s)}<button class="sbed" data-ldedit title="서브리더 고치기 · 구분 바꾸기 · 🗑 지우기">✏️</button>${noteLine(s)}</span>`).join("")}</td></tr>` : "") + `</table></section>`; }).join("");
   const waits = LD.rows.filter((r) => r.kind === "wait" && live(r) && (!r.grp || r.grp === g));
   return `<div class="ldcards">${cards || `<div class="card mut" style="padding:14px">${g} 리더가 아직 없어요</div>`}</div>`
     + poolBlk("🔁 서브리더", "대타 가능 · 요일·시간대가 맞으면 위 칸에도 보여요", subs.filter((s) => !used.has(s.id)), "sub") + poolBlk("⏳ 대기 리더", "팀 배정 기다림", waits, "wait")
@@ -413,7 +413,7 @@ function editDlg(r, kind) {
     <label class="lo">구해야 함 시작일<input type="date" name="need_since" value="${r?.need_since ?? ""}" title="누적일 계산 — 비우면 오늘부터"></label>
     <label class="lo">모집 경로<select name="source"><option value="">모름</option>${LDC.SOURCES.map((x) => `<option ${r?.source === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
     <label class="lo">상태<select name="status"><option ${r?.status !== "구해야 함" ? "selected" : ""}>확정</option><option ${r?.status === "구해야 함" ? "selected" : ""}>구해야 함</option></select></label>
-    <div class="row">${!add ? (r.end_day ? `<button type="button" class="btn ghost" id="ldBack" title="${md(r.end_day)} 그만둠 · ${esc(r.end_reason)}">↩️ 그만둠 취소</button>` : `<button type="button" class="btn ghost" id="ldEnd">👋 그만둠</button>`) + `<button type="button" class="btn ghost" id="ldDel" title="잘못 넣은 줄만 — 그만둔 리더는 👋 그만둠">🗑</button>` : ""}<span style="flex:1"></span><button type="button" class="btn ghost" value="cancel" id="ldX">취소</button><button class="btn">저장</button></div></form>`);
+    <div class="row">${!add ? (r.end_day ? `<button type="button" class="btn ghost" id="ldBack" title="${md(r.end_day)} 그만둠 · ${esc(r.end_reason)}">↩️ 그만둠 취소</button>` : `<button type="button" class="btn ghost" id="ldEnd">👋 그만둠</button>`) + `<button type="button" class="btn ghost" id="ldDel" title="잘못 넣은 줄만 — 그만둔 리더는 👋 그만둠">🗑 지우기</button>` : ""}<span style="flex:1"></span><button type="button" class="btn ghost" value="cancel" id="ldX">취소</button><button class="btn">저장</button></div></form>`);
   const f = d.querySelector("form");
   d.querySelector("#ldX").onclick = () => d.close();
   // 시간대: 그 지점·반에서 이미 쓰는 칸 중 고르기 (처음이면 자주 쓰는 시간), 없으면 '직접 입력…'
@@ -718,7 +718,7 @@ document.addEventListener("click", async (e) => {
     const { data, error } = off ? await sb.from("leader_msg").delete().eq("day", d).eq("kind", kind).in("leader_id", ids) : await sb.from("leader_msg").upsert(rows).select(); if (fail(error)) return;
     if (off) ids.forEach((id) => LD.msg.delete(`${id}:${d}:${kind}`)); else data.forEach((x) => LD.msg.set(`${x.leader_id}:${d}:${kind}`, x));
     return LD.render(); }
-  const tr = b.closest("tr[data-id]"), r = tr && LD.rows.find((x) => x.id == tr.dataset.id); if (!r) return;
+  const tr = b.closest("[data-id]"), r = tr && LD.rows.find((x) => x.id == tr.dataset.id); if (!r) return; // 줄(tr) 또는 보드 서브 칸(.sbc) — 서브 ✏️ (제안 은서 #70)
   const sm = statMonth();
   if (b.dataset.star) { // 그달 내 라포 · 같은 별 다시 누르면 지움 → 평균은 서버가 leader_months 에
     const n = +b.dataset.star === myRap(r, sm) ? null : +b.dataset.star, key = { leader_id: r.id, month: sm, user_id: me.id };
