@@ -3,7 +3,7 @@
 // 칸을 고치면 바로 저장 → 2.5초 뒤 시트로. 시트에 적은 건 5분마다 들어옴: 새 줄·빈 칸은 플래너로, 플래너 값과 다른 칸은 양쪽에 표시하고 🔀 칸에서 정리. 다른 기기 실시간
 // index.html 의 sb·myRole·previewTeam·teams·esc·toast·fail·today·view 를 씀 → window.FN
 (() => {
-const FN = (window.FN = { team: null, month: null, rows: [], cfg: null, access: null, files: new Map(), q: "", f: {}, miss: false, diffOnly: false, shell: "" });
+const FN = (window.FN = { team: null, month: null, rows: [], cfg: null, access: null, files: new Map(), plan: [], q: "", f: {}, miss: false, diffOnly: false, shell: "" });
 const V = () => document.getElementById("fnView");
 const { OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt } = FNC;
 const admin = () => myRole === "admin";
@@ -27,10 +27,10 @@ FN.load = async function () {
   const t = FN.team, m = FN.month;
   await save.catch(() => {}); // 저장 중인 칸이 끝난 뒤에 읽기
   const e0 = edits;
-  const [r, c, a] = await Promise.all([
+  const [r, c, a, pl] = await Promise.all([
     sb.from("fin_rows").select(COLS).eq("team_id", t).eq("month", m).is("deleted_at", null).order("sort").order("updated_at"),
     sb.from("fin_config").select("*").eq("team_id", t).maybeSingle(),
-    sb.from("fin_access").select("*").eq("team_id", t).maybeSingle()]);
+    sb.from("fin_access").select("*").eq("team_id", t).maybeSingle(), plans(t, m)]);
   if ([r, c, a].some((x) => fail(x.error)) || t !== FN.team || m !== FN.month) return;
   let files = new Map();
   if (admin() && r.data.some((x) => x.files)) {
@@ -38,10 +38,46 @@ FN.load = async function () {
     if (!f.error) for (const x of f.data) files.set(x.row_id, [...(files.get(x.row_id) ?? []), x]);
   }
   if (edits !== e0) return FN.load(); // 읽는 사이 칸을 고쳤으면 이 결과는 옛날 것 — 그대로 그리면 방금 쓰고 Tab 으로 떠난 칸이 빈칸으로 보임 (신고 마야)
-  Object.assign(FN, { rows: r.data, cfg: c.data, access: a.data, files });
+  Object.assign(FN, { rows: r.data, cfg: c.data, access: a.data, files, plan: pl });
   render();
   listen();
 };
+
+// 🔁 스탭페이 예정 줄 (대표 11-30): 지난달 날짜의 스탭페이 줄(회차 n/N) → 이 달 같은 날에 다음 회차를 주황 줄로. 저장 안 한 줄이라 합계·시트 밖
+// [✓ 결제됨] = 진짜 줄로 넣음(연두) · [✕] = 지운 줄로 넣어 둠(🗑 지운 줄에서 되살리기). 넣는 줄 id = 원래 줄 id 로 정해짐 → 두 번 안 들어가고, 넣은 뒤엔 다시 안 뜸
+const stepId = async (src) => {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("step-next:" + src))).slice(0, 16);
+  h[6] = (h[6] & 15) | 0x50; h[8] = (h[8] & 63) | 0x80; const x = [...h].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+};
+async function plans(t, m) {
+  const src = await sb.from("fin_rows").select("id, kind, vals").eq("team_id", t).eq("kind", "sale").is("deleted_at", null).gte("day", ymAdd(m, -1) + "-01").lt("day", m + "-01").filter("vals->>결제수단", "eq", "스탭페이");
+  if (src.error) return [];
+  const list = (await Promise.all(src.data.map(async (r) => { const vals = FNC.stepNext(r); return vals && { id: await stepId(r.id), vals }; }))).filter(Boolean);
+  if (!list.length) return [];
+  const had = await sb.from("fin_rows").select("id").in("id", list.map((x) => x.id)); // 이미 ✓·✕ 한 것 (지운 줄 포함)
+  if (had.error) return [];
+  const done = new Set(had.data.map((x) => x.id));
+  return list.filter((x) => !done.has(x.id)).sort((a, b) => a.vals.날짜.localeCompare(b.vals.날짜));
+}
+// 이 달 표에 같은 이름 스탭페이 줄이 이미 있으면(손으로 적음·시트에서 들어옴) 안 띄움. 덜 쓴 줄·🔀 만 보기 중엔 숨김, 🔍·골라 보기는 똑같이
+const planRows = () => {
+  if (FN.miss || FN.diffOnly) return [];
+  const has = new Set(FN.rows.filter((r) => r.kind === "sale" && String(r.vals.결제수단 ?? "").trim() === "스탭페이").map((r) => String(r.vals.이름 ?? "").trim()));
+  return FN.plan.filter((x) => !has.has(String(x.vals.이름 ?? "").trim()) && hit(x.vals) && fOk({ kind: "sale", vals: x.vals }));
+};
+async function planDo(b, ok) {
+  const x = FN.plan.find((y) => y.id === b.dataset.pid); if (!x) return;
+  if (!ok && !confirm(`${x.vals.이름 || "이 회원"} 님 ${shortDay(x.vals.날짜)} 스탭페이 결제가 안 된 걸로 할까요?\n(회원이 그만둔 경우 등 — 🗑 지운 줄에서 되살릴 수 있어요)`)) return;
+  b.disabled = true;
+  const sort = Math.max(FN.lastSort?.sale ?? 0, ...FN.rows.filter((r) => r.kind === "sale").map((r) => r.sort)) + 1; (FN.lastSort ??= {}).sale = sort;
+  const { data, error } = await sb.from("fin_rows").insert({ id: x.id, team_id: FN.team, month: FN.month, kind: "sale", vals: x.vals, sort, ...(ok ? {} : { deleted_at: new Date().toISOString() }) }).select(COLS).single();
+  if (error?.code === "23505") { toast("다른 분이 이미 처리했어요"); return FN.load(); }
+  if (fail(error)) { b.disabled = false; return; }
+  edits++; FN.plan = FN.plan.filter((y) => y.id !== x.id);
+  if (ok) { FN.rows.push(data); queueSync(); }
+  render(); toast(ok ? "✓ 매출 표에 넣었어요 — 이제 합계·시트에도 들어가요" : "✕ 이번 달은 뺐어요");
+}
 
 // ⚡ 실시간: 다른 사람·시트가 바꾸면 다시 읽기 — 칸에 적는 중이면 칸을 떠날 때
 // 지금 보는 지점만 받음(다른 지점 고친 것까지 받아 다시 그리던 것), 내용(vals)이 내 화면과 같은 줄 소식(내가 저장한 것·시트 맞춤 표시)은 건너뜀
@@ -77,10 +113,8 @@ async function syncNow(loud, team = FN.team, month = FN.month) {
 
 const diffKeys = (r) => Object.keys(r.sheet_diff ?? {});
 const hasDiff = (r) => !!r.sheet_flag || diffKeys(r).length > 0;
-const visible = () => {
-  const q = FN.q.trim().toLowerCase();
-  return q ? FN.rows.filter((r) => Object.values(r.vals).some((v) => String(v).toLowerCase().includes(q))) : FN.rows;
-};
+const hit = (vals) => { const q = FN.q.trim().toLowerCase(); return !q || Object.values(vals).some((v) => String(v).toLowerCase().includes(q)); };
+const visible = () => FN.q.trim() ? FN.rows.filter((r) => hit(r.vals)) : FN.rows;
 // 🔽 매출 표 거래형태·멤버쉽 골라 보기 (제안 세연 #66) — 이 달 매출 줄에 있는 값으로 목록
 const FK = ["거래형태", "멤버쉽"];
 const fOk = (r) => r.kind !== "sale" || FK.every((k) => !FN.f[k] || String(r.vals[k] ?? "").trim() === FN.f[k]);
@@ -146,6 +180,7 @@ function helpHtml() {
     <li><b>칸 옮기기</b> ${k("↑")}${k("↓")} 위아래 줄 · ${k("Enter")} 아래 줄 (${k("Shift+Enter")} 위) · ${k("←")}${k("→")} 글 끝에서 옆 칸</li>
     <li><b>저장</b> 칸을 고치면 바로 저장되고 몇 초 뒤 우리 재무 시트로 넘어가요. 시트에 적은 건 5분마다 들어와요</li>
     <li><b>🔀 시트와 플래너가 다를 때</b> 플래너가 기준이에요 — 시트에서 이미 적힌 칸을 고치면 5분 안에 플래너 값으로 자동으로 되돌아가요 (고치려면 플래너에서). 시트에서 빈 칸을 채운 건 플래너로 들어와요. 시트에서 새로 적은 줄·지운 줄만 위에 알려 줘요</li>
+    <li><b>🔁 스탭페이 주황 줄</b> 지난달 스탭페이 줄의 다음 회차가 이 달 같은 날에 주황으로 떠요 (회차는 멤버쉽·코멘트에 <b>2/6</b> 처럼 — 안 적으면 ⚠️). 결제됐으면 ${k("✓ 결제됨")} → 매출에 들어가요 · 안 됐으면 ${k("✕")} · 누르기 전엔 합계·시트에 안 들어가요</li>
     <li><b>📎 첨부</b> 영수증·증빙을 올려요${admin() ? "" : " (열어 보는 건 대표님만)"} · <b>⚠️ 덜 쓴 줄</b> 주황 테두리 칸 = 꼭 적어야 할 칸</li>
   </ul></details>`;
 }
@@ -209,11 +244,12 @@ function cellIn(r, k, need) {
   const flip = k === "매출" && ["환불", "시작전환불", "디파짓(가입/환불)"].includes(String(r.vals.거래형태 ?? "").trim()) && (toNum(v) ?? 0) > 0;
   return `<td class="${nd}${flip ? " fnflip" : ""}" style="min-width:${W_[k] ?? 80}px">${flip ? "<span class=fnflipw>" : ""}<input size="1" data-id="${r.id}" data-k="${k}" value="${esc(show)}" title="${esc(dt || String(v))}" class="${NUMK.has(k) ? "num" : ""} ${neg ? "neg" : ""}" ${NUMK.has(k) ? 'inputmode="decimal"' : ""} >${flip ? `<button data-act="neg" data-id="${r.id}" title="환불이면 − 금액이에요 · 누르면 −${esc(show)} 로 바꿔요 (가입 디파짓이면 그대로 두세요)">−로</button></span>` : ""}</td>`;
 }
+const planTr = (x) => `<tr class="fnplan" title="🔁 스탭페이 다음 회차 예정 — 결제됐으면 [✓ 결제됨] (누르기 전엔 합계·시트에 안 들어가요)">${SALE_H.map((k, i) => `<td class="${NUMK.has(k) ? "num" : ""}">${i ? "" : "🔁 "}${esc(showOf(k, x.vals[k] ?? ""))}</td>`).join("")}${jo() ? "" : "<td></td>"}${canEdit() ? `<td class="fnplanb"><button class="btn" data-act="plan-ok" data-pid="${x.id}">✓ 결제됨</button><button class="btn ghost" data-act="plan-no" data-pid="${x.id}" title="결제가 안 됐어요 (회원이 그만둠 등) — 🗑 지운 줄에서 되살릴 수 있어요">✕</button></td>` : ""}</tr>`;
 function saleHtml() {
-  const rows = sorted("sale"), s = summary(rows, 0);
-  return `<section class="fnpanel"><div class="fngbar"><h3>매출 <small class="mut">${rows.length}건 · ${won(s.net)}</small></h3>${fSel()}${missBtn(visible().filter((r) => r.kind === "sale" && missing(r).length).length)}${canEdit() ? `<button class="btn" data-act="add" data-kind="sale">+ 매출 줄</button>` : ""}</div>
+  const rows = sorted("sale"), s = summary(rows, 0), pl = planRows(), ps = pl.reduce((n, x) => n + (toNum(x.vals.매출) ?? 0), 0);
+  return `<section class="fnpanel"><div class="fngbar"><h3>매출 <small class="mut">${rows.length}건 · ${won(s.net)}</small>${pl.length ? ` <button class="btn ghost fnplango" data-act="plan-go" title="표 아래 주황 줄 — 결제됐으면 ✓ 결제됨">🔁 스탭페이 예정 ${pl.length}건 · ${won(ps)} <small>(합계 밖)</small></button>` : ""}</h3>${fSel()}${missBtn(visible().filter((r) => r.kind === "sale" && missing(r).length).length)}${canEdit() ? `<button class="btn" data-act="add" data-kind="sale">+ 매출 줄</button>` : ""}</div>
     <div class="fnscroll fnfull"><table class="fntbl"><thead><tr>${SALE_H.map((k) => `<th>${k}</th>`).join("")}${jo() ? "" : "<th>📎</th>"}${canEdit() ? "<th></th>" : ""}</tr></thead>
-    <tbody>${rows.map((r) => { const [m, tr] = trOf(r); return `${tr}${SALE_H.map((k) => cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("") || `<tr><td colspan="${SALE_H.length + 2}" class="mut fnnone">${FN.miss ? "덜 쓴 줄이 없어요 👍" : FN.q || FK.some((k) => FN.f[k]) ? "찾는 줄이 없어요" : "아직 없어요"}</td></tr>`}</tbody></table></div></section>`;
+    <tbody>${rows.map((r) => { const [m, tr] = trOf(r); return `${tr}${SALE_H.map((k) => cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("") + pl.map(planTr).join("") || `<tr><td colspan="${SALE_H.length + 2}" class="mut fnnone">${FN.miss ? "덜 쓴 줄이 없어요 👍" : FN.q || FK.some((k) => FN.f[k]) ? "찾는 줄이 없어요" : "아직 없어요"}</td></tr>`}</tbody></table></div></section>`;
 }
 function costHtml() {
   const rows = sorted("cost").filter((r) => !isDeposit(r) && !isBook(r)), s = summary(rows, 0), fee = summary(visible(), FN.cfg?.fee_pct ?? 5).fee;
@@ -483,6 +519,8 @@ document.addEventListener("click", async (e) => {
   if (a === "trash") return trashDlg();
   if (a === "add") return addRow(b.dataset.kind, b.dataset.sec);
   if (a === "del") return delRow(b.dataset.id);
+  if (a === "plan-ok" || a === "plan-no") return planDo(b, a === "plan-ok");
+  if (a === "plan-go") return V().querySelector("tr.fnplan")?.scrollIntoView({ block: "center", behavior: "smooth" });
   if (a === "neg") { const r = FN.rows.find((x) => x.id === b.dataset.id), n = r && toNum(r.vals.매출); if (n > 0 && (await patchRow(r, { 매출: -n }))) { render(); } return; } // patchRow 가 시트 동기화도 걸어 둠
   if (a === "below" || a === "dup") return insertBelow(b.dataset.id, a === "dup");
   if (a === "files") return filesDlg(b.dataset.id);

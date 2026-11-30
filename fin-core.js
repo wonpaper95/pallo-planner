@@ -49,9 +49,26 @@ function problems(r) {
   const out = need.filter((k) => empty(v[k])).map((k) => [k, "비었어요"]), ak = r.kind === "sale" ? "매출" : "금액";
   if (!empty(v[ak]) && toNum(v[ak]) === null) out.push([ak, "숫자만 적어요 (글자가 섞이면 합계에서 빠져요)"]); // 예: '228000(1/5)'
   else if (isRefund(r) && toNum(v[ak]) > 0) out.push([ak, "환불은 − 금액으로 (합계는 −로 셌어요)"]);
+  if (isStep(r) && String(v.날짜 ?? "") >= "2026-11-01" && !turnOf(v)) out.push(["코멘트", "스탭페이는 회차를 적어요 (예: 2/6 · 한 번에 다 결제면 1/1) — 그래야 다음 달에 자동으로 떠요"]); // 11월 줄부터 (지난 장부는 그대로)
   return out;
 }
 const missing = (r) => problems(r).map((x) => x[0]);
+// 🔁 스탭페이 다음 회차 (대표 11-30): 결제수단 스탭페이 + 가입·차액결제(분할납부) + 금액 + → 회차(n/N)를 멤버쉽 → 코멘트 순으로 찾음
+const STEP_T = new Set(["가입", "차액결제(분할납부)"]);
+const isStep = (r) => r.kind === "sale" && String(r.vals.결제수단 ?? "").trim() === "스탭페이" && STEP_T.has(String(r.vals.거래형태 ?? "").trim()) && (toNum(r.vals.매출) ?? 0) > 0;
+function turnOf(v) { // '2/6'·'A+(3/6)'·'스텝페이6개월 (3/6)' → { k, n, of, at, len } — 회차는 최대 12회(운영 최대 1/12) → '11/30'·'12/5' 같은 날짜는 건너뜀
+  for (const k of ["멤버쉽", "코멘트"]) for (const m of String(v[k] ?? "").matchAll(/(\d{1,2})\s*\/\s*(\d{1,2})/g)) if (+m[1] >= 1 && +m[1] <= +m[2] && +m[2] <= 12) return { k, n: +m[1], of: +m[2], at: m.index, len: m[0].length };
+  return null;
+}
+// 다음 달 같은 날 (사용자 11-30: 34일 뒤 대신) — 1/31 → 2/28 처럼 그 달에 없는 날은 마지막 날
+const nextDay = (d) => { const y = +d.slice(0, 4), m = +d.slice(5, 7), ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1; return `${ny}-${p2(nm)}-${p2(Math.min(+d.slice(8, 10), new Date(ny, nm, 0).getDate()))}`; };
+// 다음 회차 줄 칸 (없으면 null: 스탭페이 아님·날짜 없음·회차 없음·마지막 회차). 전산입력은 새로 해야 해서 비움
+function stepNext(r) {
+  const d = String(r.vals.날짜 ?? ""), t = isStep(r) && /^\d{4}-\d{2}-\d{2}$/.test(d) && turnOf(r.vals);
+  if (!t || t.n >= t.of) return null;
+  const v = Object.fromEntries(SALE_H.map((k) => [k, r.vals[k] ?? ""])), s = String(v[t.k]);
+  return { ...v, 날짜: nextDay(d), [t.k]: s.slice(0, t.at) + `${t.n + 1}/${t.of}` + s.slice(t.at + t.len), 전산입력: "" };
+}
 // 금액: 환불·시작전환불인데 + 로 적었으면 − 로 셈 (+ 로 세면 순매출이 두 배로 틀림)
 const amt = (r) => { const a = toNum(r.vals[r.kind === "sale" ? "매출" : "금액"]) ?? 0; return isRefund(r) && a > 0 ? -a : a; };
 // 매출(+)·환불(−)·순매출·구분별 비용·결제수수료(순매출 × %)·교재값·수익
@@ -110,5 +127,5 @@ function parseTsv(text) {
   return out;
 }
 const normCell = (h, v, month) => (h === "날짜" ? normDate(v, month) : NUMH.has(h) && v !== "" ? toNum(v) ?? v : v);
-window.FNC = { toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
+window.FNC = { isStep, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
 })();
