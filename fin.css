@@ -69,7 +69,7 @@ body:not(.fnv) #fnView { display: none; }
 #fnView .fntbl th, #fnView .fntbl td { border-bottom: 1px solid var(--grid); border-right: 1px solid var(--grid); }
 #fnView .fntbl th:last-child, #fnView .fntbl td:last-child { border-right: 0; }
 #fnView .fntbl thead th { border-bottom: 2px solid var(--grid2); color: var(--text); text-align: center; }
-#fnView .fntbl tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
+#fnView .fntbl tbody tr:where(:nth-child(even)) td { background: color-mix(in srgb, var(--text) 3.5%, transparent); } /* :where = 줄무늬는 약하게 → 💚 스탭페이·⚠️ 덜 쓴 줄 색이 짝수 줄에서도 보임 (은서 #71) */
 #fnView .fntbl tbody tr:hover td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 #fnView .fntbl td:first-child, #fnView .fntbl th:first-child { border-right: 2px solid var(--grid2); } /* 날짜 칸 */
 #fnView .fntbl:not(.fncost):not(.fnday) td:nth-child(3), #fnView .fntbl:not(.fncost):not(.fnday) th:nth-child(3) { border-right: 2px solid var(--grid2); font-weight: 600; } /* 매출 칸 */
