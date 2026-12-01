@@ -64,6 +64,7 @@ PS.load = async function () {
     if (!teams.some((t) => t.id === PS.team)) PS.team = teams[0]?.id ?? null;
     $p("#psTeam").innerHTML = teams.map((t) => `<option value="${t.id}" ${t.id === PS.team ? "selected" : ""}>${esc(t.name)}</option>`).join("");
   } else PS.team = previewTeam || PS.myTeam;
+  window.linkTeam?.("post", PS.team); // 🔗 주소에 지점 (#post/ulsan, 대표만)
   $p("#psTeam").classList.toggle("hidden", !boss);
   if (!PS.team) { $p("#psBody").innerHTML = `<div class="card">아직 지점이 정해지지 않았어요. 대표님이 [팀] 탭에서 지점을 정해 주시면 게시물을 만들 수 있어요.</div>`; return; }
   PS.teamName = (teams.find((t) => t.id === PS.team) ?? (await sb.from("teams").select("name").eq("id", PS.team).single()).data)?.name ?? "";

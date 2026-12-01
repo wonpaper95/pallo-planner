@@ -18,6 +18,7 @@ const ts = (s) => new Date(s).toLocaleString("ko-KR", { month: "numeric", day: "
 AT.load = async function () {
   if (admin()) { if (!AT.team) { try { AT.team = +localStorage.getItem("at-team") || null; } catch {} } if (!teams.some((t) => t.id === AT.team)) AT.team = teams.find((t) => t.name === "대구일중점")?.id ?? teams[0]?.id ?? null; }
   else AT.team = previewTeam ?? (await sb.rpc("my_team")).data ?? (await sb.rpc("assistant_team")).data ?? null;
+  window.linkTeam?.("at", AT.team); // 🔗 주소에 지점 (#at/ulsan, 대표만)
   if (!AT.team) { V().innerHTML = `<div class="atbar"><h2>📷 출석 스캔</h2></div><div class="card mut">지점이 정해져야 쓸 수 있어요 — 대표님께 말씀해 주세요</div>`; return; }
   const r = await sb.from("att_scans").select("*").eq("team_id", AT.team).order("created_at", { ascending: false }).limit(40);
   if (fail(r.error)) return;

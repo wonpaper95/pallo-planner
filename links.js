@@ -14,6 +14,7 @@ LK.load = async function () {
   const admin = isBoss && !previewTeam && !previewUser;
   if (admin) { try { LK.team = LK.team ?? (+localStorage.getItem("lk-team") || null); } catch {} if (!teams.some((t) => t.id === LK.team)) LK.team = teams[0]?.id ?? null; }
   else LK.team = previewTeam || LK.myTeam;
+  window.linkTeam?.("links", LK.team); // 🔗 주소에 지점 (#links/ulsan, 대표만)
   if (LK.myTeam && LK.myTeamName === undefined) LK.myTeamName = (await sb.from("teams").select("name").eq("id", LK.myTeam).maybeSingle()).data?.name ?? "";
   const docs = LK.team ? (await sb.from("branch_docs").select("id, name, path, size, created_at").eq("team_id", LK.team).order("created_at", { ascending: false })).data ?? [] : [];
   const { data: rows, error } = await sb.from("links").select("id, title, url, scope, team_id, user_id, created_at, profiles(name)").order("created_at");

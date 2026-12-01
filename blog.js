@@ -106,6 +106,7 @@ BL.load = async function () {
     if (!teams.some((t) => t.id === BL.team)) BL.team = teams[0]?.id ?? null;
     $b("#blTeam").innerHTML = teams.map((t) => `<option value="${t.id}" ${t.id === BL.team ? "selected" : ""}>${esc(t.name)}</option>`).join("");
   } else BL.team = previewTeam || BL.myTeam;
+  window.linkTeam?.("blog", BL.team); // 🔗 주소에 지점 (#blog/ulsan, 대표만)
   $b("#blTeam").classList.toggle("hidden", !boss);
   $b("[data-bt=usage]").classList.toggle("hidden", !boss);
   if (!BL.team) { $b("#blBody").innerHTML = `<div class="card">아직 지점이 정해지지 않았어요. 대표님이 [팀] 탭에서 지점을 정해 주시면 블로그를 쓸 수 있어요.</div>`; return; }

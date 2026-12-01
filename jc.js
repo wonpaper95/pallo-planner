@@ -35,6 +35,7 @@ const markBtn = (t) => jo() ? "" : `<button type="button" class="jcicon jcmk ${t
 JC.load = async function () {
   if (admin()) { if (!JC.team) { try { JC.team = +localStorage.getItem("jc-team") || null; } catch {} } if (!teams.some((t) => t.id === JC.team)) JC.team = teams[0]?.id ?? null; }
   else JC.team = previewTeam ?? (await sb.rpc("my_team")).data ?? (await sb.rpc("assistant_team")).data ?? null; // 매니저·미리보기: 우리 지점 · 조교: 링크 지점
+  window.linkTeam?.("jc", JC.team); // 🔗 주소에 지점 (#jc/ulsan, 대표만)
   if (!JC.team) { JC.shell = ""; V().innerHTML = `<div class="jcbar"><h2>✅ 조교체크리스트</h2></div><div class="jcpanel mut">지점이 정해져야 볼 수 있어요 — 대표님께 말씀해 주세요</div>`; return; }
   const t = JC.team, mon = W.monday(today());
   const [n, tk, me2, s, l, ph, rd] = await Promise.all([

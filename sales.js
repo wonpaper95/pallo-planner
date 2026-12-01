@@ -590,6 +590,7 @@ SL.load = async function () {
     if (!teams.some((t) => t.id === SL.team)) SL.team = teams[0]?.id ?? null;
     $v("#slTeam").innerHTML = teams.map((t) => `<option value="${t.id}" ${t.id === SL.team ? "selected" : ""}>${esc(t.name)}</option>`).join("");
   } else SL.team = previewTeam || SL.myTeam;
+  window.linkTeam?.("sales", SL.team); // 🔗 주소에 지점 (#sales/ulsan, 대표만)
   $v("#slTeam").classList.toggle("hidden", !boss);
   if (!SL.team) { $v("#slBody").classList.add("hidden"); $v("#slEmpty").classList.remove("hidden");
     $v("#slEmpty").innerHTML = `<div class="slcard">아직 지점이 정해지지 않았어요. 대표님이 [팀] 탭에서 지점을 정해 주시면 매출 목표가 보여요.</div>`; return; }

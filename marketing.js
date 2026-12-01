@@ -21,6 +21,7 @@ MK.load = async function () {
     try { MK.team = MK.team ?? (+localStorage.getItem("mk-team") || null); } catch {}
     if (!teams.some((t) => t.id === MK.team)) MK.team = teams[0]?.id ?? null;
   } else { MK.team = previewTeam || MK.myTeam; }
+  window.linkTeam?.("mk", MK.tab === "daily" ? null : MK.team); // 🔗 주소에 지점 (#mk/ulsan, 대표만 · 📊 일일 = 전체 합계라 지점 없이)
   V().innerHTML = `<div class="mkbar"><h2>📣 마케팅</h2>
     ${admin && MK.tab !== "daily" ? `<select id="mkTeam">${teams.map((t) => `<option value="${t.id}" ${t.id === MK.team ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : ""}
     <div class="mktabs">${[["daily", "일일 현황"], ["report", "주간 리포트"], ["monthly", "📊 월간 리포트"], ["persona", "페르소나"], ["compet", "경쟁사"], ["agent", "🤖 에이전트"], ["trend", "📈 트렌드"]].map(([k, t]) => `<button data-t="${k}" class="${MK.tab === k ? "on" : ""}">${t}</button>`).join("")}</div></div>

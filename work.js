@@ -29,6 +29,7 @@ const safeKey = (name) => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(name || ""); 
 WR.load = async function () {
   if (admin()) { if (!WR.team) { try { WR.team = +localStorage.getItem("wr-team") || null; } catch {} } if (!teams.some((t) => t.id === WR.team)) WR.team = teams[0]?.id ?? null; }
   else WR.team = previewTeam ?? (await sb.rpc("my_team")).data ?? (await sb.rpc("assistant_team")).data ?? null; // 매니저·미리보기: 우리 지점 · 조교: 링크 지점
+  window.linkTeam?.("wr", WR.team); // 🔗 주소에 지점 (#wr/ulsan, 대표만)
   if (!WR.ym) WR.ym = ymOf(today());
   if (!WR.team) { WR.shell = ""; V().innerHTML = `<div class="wrbar"><h2>🕒 조교 근무기록</h2></div><div class="wrpanel mut">지점이 정해져야 볼 수 있어요 — 대표님께 말씀해 주세요</div>`; return; }
   const t = WR.team, ym = WR.ym;
