@@ -12,6 +12,7 @@ try { LD.mode = localStorage.getItem("ld-mode") === "q3" ? "q3" : "month"; LD.fi
 // 📌 보드(기본, 조교도) / 📋 리더 리스트(라포·교육·자격증·시작일·출석 — 켜고 끔, 기기마다 기억 · 조교는 라포만 빼고 봄)
 const listOn = () => LD.page === "list";
 const rapOn = () => myRole !== "assistant";
+const shOn = () => LD.page === "sheet" && rapOn(); // 📒 명단표 — 조교는 없음
 const rapTh = () => rapOn() ? `<th>라포 <small class="agh">내 별점 · 밑에 매니저별</small></th>` : "";
 const rapTd = (r, m) => rapOn() ? `<td>${stars(r, m)}</td>` : "";
 
@@ -208,14 +209,70 @@ function subTable(sm, gone = false) { // gone: 👋 그만둔 서브·대기만 
     ${rs.length ? `<div class="ldtw"><table><tr><th>이름</th><th>가능 요일·시간 <small class="agh">✏️ 눌러서 적기</small></th><th>첫 시작일</th>${rapTh()}<th>${ym(sm)} 대타</th><th>승격 후보</th><th>🔢 참여 · 📜 자격증</th><th>그만둠</th><th>메모</th></tr>${body}</table></div>` : `<div class="card mut" style="padding:12px">아직 서브리더가 없어요 — <b>+ 서브리더 추가</b></div>`}</section>`;
 }
 
-LD.render = () => (listOn() ? renderList() : renderBoard());
+// 📒 명단표 (제안 은서·대구일중 #72): 보드·리스트와 연동 없이 매니저가 직접 적고 지우는 리더 명단 — 엑셀처럼 칸마다 바로 저장 (DB 0108 leader_sheet, 조교 X)
+// Enter·↓ 아래 칸(마지막 줄이면 새 줄) · Shift+Enter·↑ 위 칸 · Tab 옆 칸 · 엑셀·시트에서 복사한 범위 붙이기 = 그 칸부터 채우고 모자란 줄은 새로
+const SH = [["level", "레벨", 40], ["name", "이름", 60], ["phone", "전번", 60], ["note", "비고", 500]];
+async function renderSheet() {
+  const team = LD.team, { data, error } = await sb.from("leader_sheet").select("*").eq("team_id", team).order("sort").order("id");
+  if (fail(error) || team !== LD.team || !shOn()) return;
+  LD.sheet = data; drawSheet();
+}
+const shTr = (r, i) => `<tr data-sid="${r.id}"><td class="shn">${i + 1}</td>${SH.map(([k, l, n]) => `<td><input data-sk="${k}" value="${esc(r[k] ?? "")}" maxlength="${n}" aria-label="${l}"></td>`).join("")}<td class="shx"><button class="shdel" data-shdel title="이 줄 지우기">🗑</button></td></tr>`;
+function drawSheet(focus) {
+  const n = LD.sheet.filter((r) => r.name.trim()).length;
+  V().innerHTML = bar("", false) + `<p class="mut ldhint">📒 직접 적는 리더 명단이에요 — 보드·리더 리스트와 <b>따로</b>예요 (서로 안 바뀌어요). 칸을 고치면 바로 저장 · <kbd>Enter</kbd> 아래 칸 · <kbd>↑</kbd><kbd>↓</kbd> 위아래 · <kbd>Tab</kbd> 옆 칸 · 엑셀·구글 시트에서 복사한 범위를 붙여 넣으면 줄이 알아서 생겨요</p>
+    <section class="ldblk ldsheet"><table><colgroup><col class="shn"><col class="shlv"><col class="shnm"><col class="shph"><col><col class="shx"></colgroup>
+      <thead><tr><th>#</th>${SH.map(([, l]) => `<th>${l}</th>`).join("")}<th></th></tr></thead><tbody>${LD.sheet.map(shTr).join("")}</tbody></table>
+      ${LD.sheet.length ? "" : `<p class="mut shnone">아직 없어요 — 아래 [＋ 줄 추가] 를 누르거나 엑셀에서 복사한 명단을 첫 칸에 붙여 넣어요</p>`}
+      <div class="shfoot"><button class="btn" data-shadd>＋ 줄 추가</button> <span class="mut">${n}명</span></div></section>`;
+  if (!LD.sheet.length) V().querySelector(".ldsheet tbody").innerHTML = shTr({ id: "", level: "", name: "", phone: "", note: "" }, 0); // 빈 표도 첫 칸에 바로 적거나 붙여 넣게 (적으면 그때 줄 생김)
+  if (focus) V().querySelector(`.ldsheet tr[data-sid="${focus[0]}"] [data-sk="${focus[1]}"]`)?.focus();
+}
+async function shAdd(rows) { // → 새 줄들 (실패면 null)
+  const { data, error } = await sb.from("leader_sheet").insert(rows.map((v) => ({ team_id: LD.team, ...v }))).select("*");
+  if (fail(error)) return null; LD.sheet.push(...data); return data;
+}
+async function shSave(inp) {
+  const tr = inp.closest("tr"), k = inp.dataset.sk, v = inp.value.trim(), r = LD.sheet.find((x) => x.id == tr.dataset.sid);
+  if (!r) { // 빈 표 첫 줄 — Enter·칸 떠나기가 겹쳐도 한 줄만
+    if (!v) return; if (tr._new) { await tr._new; return shSave(inp); }
+    const [x] = (await (tr._new = shAdd([{ [k]: v }]))) ?? []; if (x) tr.dataset.sid = x.id; return;
+  }
+  if (r[k] === v) return;
+  const old = r[k]; r[k] = v; // 먼저 바꿔 둠 → 저장 기다리는 사이 다시 그려도 적은 글자 그대로
+  const { error } = await sb.from("leader_sheet").update({ [k]: v }).eq("id", r.id); if (fail(error)) { r[k] = old; inp.value = old; }
+}
+const shMove = (inp, dy) => { const tr = inp.closest("tr"), to = dy > 0 ? tr.nextElementSibling : tr.previousElementSibling; to?.querySelector(`[data-sk="${inp.dataset.sk}"]`)?.focus(); return !!to; };
+document.addEventListener("change", (e) => { if (e.target.matches?.("#ldView .ldsheet input[data-sk]")) shSave(e.target); });
+document.addEventListener("keydown", async (e) => {
+  const inp = e.target; if (!inp.matches?.("#ldView .ldsheet input[data-sk]") || e.isComposing) return;
+  const down = (e.key === "Enter" && !e.shiftKey) || e.key === "ArrowDown", up = (e.key === "Enter" && e.shiftKey) || e.key === "ArrowUp";
+  if (!down && !up) return;
+  e.preventDefault();
+  if (shMove(inp, down ? 1 : -1) || e.key !== "Enter" || !down) return;
+  await shSave(inp); if (!(await shAdd([{}]))) return; drawSheet([LD.sheet.at(-1).id, inp.dataset.sk]); // 마지막 줄에서 Enter·↓ = 새 줄
+});
+document.addEventListener("paste", async (e) => {
+  const inp = e.target; if (!inp.matches?.("#ldView .ldsheet input[data-sk]")) return;
+  const grid = FNC.parseTsv(e.clipboardData?.getData("text/plain") ?? "").slice(0, 300);
+  if (grid.length < 2 && (grid[0]?.length ?? 0) < 2) return; // 한 칸이면 그냥 붙이기
+  e.preventDefault();
+  const keys = SH.map((x) => x[0]), c0 = keys.indexOf(inp.dataset.sk), trs = [...V().querySelectorAll(".ldsheet tbody tr")], r0 = trs.indexOf(inp.closest("tr"));
+  const fill = (line) => Object.fromEntries(line.slice(0, keys.length - c0).map((v, i) => [keys[c0 + i], String(v).slice(0, SH[c0 + i][2])]));
+  const jobs = [], fresh = [];
+  grid.forEach((line, j) => { const r = LD.sheet.find((x) => x.id == trs[r0 + j]?.dataset.sid), v = fill(line); if (r) jobs.push(sb.from("leader_sheet").update(v).eq("id", r.id).then(({ error }) => !fail(error) && Object.assign(r, v))); else fresh.push(v); });
+  await Promise.all(jobs); if (fresh.length) await shAdd(fresh);
+  drawSheet(); toast(`📋 ${grid.length}줄 붙였어요`);
+});
+
+LD.render = () => (shOn() ? renderSheet() : listOn() ? renderList() : renderBoard());
 // 맨 위 줄: 지점(대표) · 📌 보드 / 📋 리더 리스트(조교 X) · 리스트일 때만 월간·필터·달 이동
-function bar(extra = "") {
+function bar(extra = "", acts = true) {
   return `<div class="ldbar"><h2>🧑‍🏫 리더 현황</h2>
       ${admin() ? `<select id="ldTeam">${teams.map((t) => `<option value="${t.id}" ${t.id === LD.team ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>` : ""}
-      <span class="ldseg ldpage">${[["board", "📌 보드"], ["list", "📋 리더 리스트"]].map(([k, l]) => `<button data-page="${k}" class="${LD.page === k ? "on" : ""}" title="${k === "list" ? `${rapOn() ? "라포 · " : ""}리더교육 · 자격증 · 첫 시작일 · 출석` : "오늘·내일 리더 · 요일별 리더 구성"}">${l}</button>`).join("")}</span>
+      <span class="ldseg ldpage">${[["board", "📌 보드"], ["list", "📋 리더 리스트"], ...(rapOn() ? [["sheet", "📒 명단표"]] : [])].map(([k, l]) => `<button data-page="${k}" class="${LD.page === k ? "on" : ""}" title="${k === "list" ? `${rapOn() ? "라포 · " : ""}리더교육 · 자격증 · 첫 시작일 · 출석` : k === "sheet" ? "직접 적고 지우는 리더 명단 (레벨·이름·전번·비고) — 보드·리스트와 따로" : "오늘·내일 리더 · 요일별 리더 구성"}">${l}</button>`).join("")}</span>
       ${extra}
-      <span class="ldact">${myRole !== "assistant" ? `<button class="btn ai" id="ldAI" title="이 지점 리더 데이터를 AI 가 읽고 ${ym(statMonth())} 운영 전략을 써 줘요 (달마다 저장)">🤖 AI 전략</button>` : ""}<button class="btn" id="ldAdd">+ 리더 추가</button><button class="btn ghost" id="ldPaste">📋 시트에서 붙여넣기</button>${myRole !== "assistant" ? `<button class="btn ghost" id="ldRename" title="이 지점 레벨 이름을 한 번에 바꿔요 (예: 패턴 → 레벨)">🏷 레벨 이름 바꾸기</button>` : ""}</span></div>`;
+      ${acts ? `<span class="ldact">${myRole !== "assistant" ? `<button class="btn ai" id="ldAI" title="이 지점 리더 데이터를 AI 가 읽고 ${ym(statMonth())} 운영 전략을 써 줘요 (달마다 저장)">🤖 AI 전략</button>` : ""}<button class="btn" id="ldAdd">+ 리더 추가</button><button class="btn ghost" id="ldPaste">📋 시트에서 붙여넣기</button>${myRole !== "assistant" ? `<button class="btn ghost" id="ldRename" title="이 지점 레벨 이름을 한 번에 바꿔요 (예: 패턴 → 레벨)">🏷 레벨 이름 바꾸기</button>` : ""}</span>` : ""}</div>`;
 }
 // 📌 보드: 오늘·내일 리더 → 🔍 찾기 → 🔴 구해야 함 → 🔀 팀 믹싱 → 요일(월수·화목·토일) 한 페이지씩: 시간대 칸 안에 레벨순 리더 + 서브리더, 밑에 서브리더·대기 리더
 // 칸 = 시간 + 언어 (11AM EN · 11AM JP, LDC.boardCells)
@@ -241,7 +298,7 @@ const bySlot = (rs) => LDC.boardCells([...rs].sort((a, b) => LDC.lvNum(a.level) 
 const grpOn = (d) => LDC.GRPS.find((x) => LDC.DAYS[x].includes(W.parse(d).getDay()));
 // 🔁 그 요일에 올 수 있는 서브리더 (요일 안 적은 사람 포함) · 레벨순
 const workOn = (r, d) => LDC.activeIn(r, d, d) && !LDC.goneBy(r, d); // 그만둔 날부터는 오늘·내일 칸에서 빠짐
-const subsOn = (g, d) => LD.rows.filter((r) => r.kind === "sub" && workOn(r, d) && [g, ""].includes(LDC.subWhen(r, g).grp)).sort((a, b) => LDC.lvNum(a.level) - LDC.lvNum(b.level));
+const subsOn = (g, d, on = (r) => workOn(r, d)) => LD.rows.filter((r) => r.kind === "sub" && on(r) && [g, ""].includes(LDC.subWhen(r, g).grp)).sort((a, b) => LDC.lvNum(a.level) - LDC.lvNum(b.level));
 const noteLine = (r) => (r.note ? `<span class="cfnt ed1" data-id="${r.id}" data-f="note" title="누르면 특이사항·비고 고치기">📝 ${esc(r.note)}</span>` : ""); // 비고는 잘리지 않게 다 보임 (제안 은서 #41·#43)
 const subLine = (ss, d, hint = "") => (ss.length ? `<div class="tdrow sbline"><b>서브</b><div class="tdc">${hint ? `<span class="mut">${hint}</span>` : ""}${ss.map((s) => { const c = LD.cfm?.get(`${s.id}:${d}`);
   return `<span class="sbc ${c ? "on" : ""}"><button data-cfm="${s.id}" data-day="${d}" title="${c ? `${hm(c.at)} ${esc(c.by_name)} 확인 — 누르면 취소` : "전화해서 와줄 수 있다고 하면 누르기"}">${c ? "✅" : "⬜"} ${esc(s.name)}</button>${tags(s)}${tel(s)}${noteLine(s)}</span>`; }).join("")}</div></div>` : "");
@@ -280,18 +337,20 @@ function dayCard(d, label) {
 }
 const nameEd = (txt) => `<span class="ed1 nameed" data-f="name" title="누르면 이름 고치기">${txt}</span>`; // 💡 보드 이름 바로 고치기 (제안 은서·대구일중 11-04)
 const editTd = `<td class="edc"><button class="slotedit" data-ldedit title="고치기">✏️</button></td>`;
-const poolRow = (r) => `<tr data-id="${r.id}"><td class="nm"><b>${nameEd(esc(r.name))}</b>${tel(r)}</td><td>${tags(r) || `<span class="mut">–</span>`}</td><td>${esc([LDC.subWhen(r).grp || "요일 무관", LDC.subWhen(r).time || "시간 무관"].join(" · "))}</td><td class="nt">${esc([r.avail, r.note].filter(Boolean).join(" · "))}</td>${isHold(r) ? `<td class="edc"><button class="slotedit" data-holdback title="다시 활동으로">↩️</button></td>` : editTd}</tr>`;
+const poolRow = (r) => `<tr data-id="${r.id}"><td class="nm"><b>${nameEd(esc(r.name))}</b>${soonTag(r)}${tel(r)}</td><td>${tags(r) || `<span class="mut">–</span>`}</td><td>${esc([LDC.subWhen(r).grp || "요일 무관", LDC.subWhen(r).time || "시간 무관"].join(" · "))}</td><td class="nt">${esc([r.avail, r.note].filter(Boolean).join(" · "))}</td>${isHold(r) ? `<td class="edc"><button class="slotedit" data-holdback title="다시 활동으로">↩️</button></td>` : editTd}</tr>`;
 const poolBlk = (title, hint, rs, kind) => `<section class="ldblk ldpool"><h3>${title} <span class="mut">${rs.length}명 · ${hint}</span> <button class="btn ghost small" data-addk="${kind}">+ 추가</button></h3>`
   + (rs.length ? `<div class="ldtw"><table><tr><th>이름</th><th>레벨 · 언어</th><th>요일 · 시간대</th><th>비고</th><th></th></tr>${rs.map(poolRow).join("")}</table></div>` : "") + `</section>`;
+// 📅 첫 시작일 전 리더 표시 (요일 구성 칸·서브·대기 칸만 — 오늘·내일 칸엔 시작일부터 나옴)
+const soonTag = (r) => { const s = LDC.parseDay(r.start_day); return s && s > today() ? `<span class="ldsoon" title="첫 시작일 ${esc(s)} — 아직 시작 전">📅 ${md(s)}부터</span>` : ""; };
 function dayPage(g) {
-  const td = today(), live = (r) => workOn(r, td);
-  const subs = subsOn(g, td), used = new Set();
+  const td = today(), live = (r) => LDC.activeIn(r, td, LDC.showTo(td, td)) && !LDC.goneBy(r, td); // 시작 전 리더도 요일 구성엔 보이게 (제안 은서 #72: '시작일보다 빠른 날짜는 보드에 안 떠서')
+  const subs = subsOn(g, td, live), used = new Set();
   const cards = bySlot(LD.rows.filter((r) => r.grp === g && isLeader(r) && live(r))).map(([t, rs, cell]) => {
     const ss = subs.filter((s) => LDC.subWhen(s, g).grp === g && LDC.cellHasSub(cell, s, g)); ss.forEach((s) => used.add(s.id));
     const need = rs.filter((r) => r.status === "구해야 함").length;
     return `<section class="ldblk ldcard"><h3>${g} ${esc(t || "시간 미정")} <span class="mut">${rs.length}팀</span>${need ? ` <span class="ldneed">🔴 ${need}</span>` : ""}</h3><table>`
-      + rs.map((r) => `<tr data-id="${r.id}" class="${r.status === "구해야 함" ? "need" : ""}"><td class="lvc">${esc(lvTxt(r.level)) || "–"}</td><td class="nm">${r.status === "구해야 함" ? `<span class="ldneed">🔴 ${nameEd(r.name === VACANT ? "빈자리" : esc(r.name))}</span>` : `<b>${nameEd(esc(r.name))}</b>`}${LDC.langOf(r.slot) ? `<span class="lg">${LDC.langCode(r.slot)}</span>` : ""}${tel(r)}${noteLine(r)}</td>${editTd}</tr>`).join("")
-      + (ss.length ? `<tr class="subrow"><td class="lvc">서브</td><td class="nm" colspan="2">${ss.map((s) => `<span class="sbc" data-id="${s.id}">${nameEd(esc(s.name))}${tags(s)}${tel(s)}<button class="sbed" data-ldedit title="서브리더 고치기 · 구분 바꾸기 · 🗑 지우기">✏️</button>${noteLine(s)}</span>`).join("")}</td></tr>` : "") + `</table></section>`; }).join("");
+      + rs.map((r) => `<tr data-id="${r.id}" class="${r.status === "구해야 함" ? "need" : ""}"><td class="lvc">${esc(lvTxt(r.level)) || "–"}</td><td class="nm">${r.status === "구해야 함" ? `<span class="ldneed">🔴 ${nameEd(r.name === VACANT ? "빈자리" : esc(r.name))}</span>` : `<b>${nameEd(esc(r.name))}</b>`}${LDC.langOf(r.slot) ? `<span class="lg">${LDC.langCode(r.slot)}</span>` : ""}${soonTag(r)}${tel(r)}${noteLine(r)}</td>${editTd}</tr>`).join("")
+      + (ss.length ? `<tr class="subrow"><td class="lvc">서브</td><td class="nm" colspan="2">${ss.map((s) => `<span class="sbc" data-id="${s.id}">${nameEd(esc(s.name))}${tags(s)}${soonTag(s)}${tel(s)}<button class="sbed" data-ldedit title="서브리더 고치기 · 구분 바꾸기 · 🗑 지우기">✏️</button>${noteLine(s)}</span>`).join("")}</td></tr>` : "") + `</table></section>`; }).join("");
   const waits = LD.rows.filter((r) => r.kind === "wait" && live(r) && (!r.grp || r.grp === g));
   return `<div class="ldcards">${cards || `<div class="card mut" style="padding:14px">${g} 리더가 아직 없어요</div>`}</div>`
     + poolBlk("🔁 서브리더", "대타 가능 · 요일·시간대가 맞으면 위 칸에도 보여요", subs.filter((s) => !used.has(s.id)), "sub") + poolBlk("⏳ 대기 리더", "팀 배정 기다림", waits, "wait")
@@ -683,6 +742,10 @@ document.addEventListener("click", async (e) => {
   if (b.id === "ldAddSub") return editDlg(null, "sub");
   if (b.dataset.addk) return editDlg(null, b.dataset.addk); // 보드 🔁 서브리더 · ⏳ 대기 리더 + 추가
   if (b.dataset.view) { LD.view = b.dataset.view; try { localStorage.setItem("ld-view", LD.view); } catch {} return LD.render(); }
+  if (b.dataset.shadd !== undefined) { if (await shAdd([{}])) drawSheet([LD.sheet.at(-1).id, "level"]); return; }
+  if (b.dataset.shdel !== undefined) { const tr = b.closest("tr"), r = LD.sheet.find((x) => x.id == tr.dataset.sid); if (!r) return;
+    if ((r.name || r.level || r.phone || r.note) && !confirm(`${r.name || "이 줄"} 을(를) 명단표에서 지울까요?`)) return;
+    const { error } = await sb.from("leader_sheet").delete().eq("id", r.id); if (fail(error)) return; LD.sheet = LD.sheet.filter((x) => x !== r); return drawSheet(); }
   if (b.dataset.page) { LD.page = b.dataset.page; try { localStorage.setItem("ld-page", LD.page); } catch {} return LD.render(); }
   if (b.dataset.dpg) { LD.day = b.dataset.dpg; return LD.render(); } // 요일 페이지 (월수·화목·토일)
   if (b.dataset.vac) { const r = LD.rows.find((x) => x.id === +b.dataset.vac); // 🔴 빈자리 칸에 들어갈 사람 이름 (조교 등) · 비우면 다시 빈자리
