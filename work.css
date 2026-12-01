@@ -16,6 +16,7 @@ body:not(.wrv) #wrView { display: none; }
 #wrView .wrgbar .wrrow { margin-left: auto; } #wrView #wrRate { width: 90px; }
 #wrView .wrneedtxt { color: var(--red); }
 #wrView .wrempty { text-align: center; padding: 28px 10px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+#wrView .wrpre { padding: 14px 10px; margin-bottom: 10px; border: 2px dashed var(--orange); border-radius: 12px; } #wrView .wrpre .mut { font-size: 14px; }
 #wrView .wrform { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 #wrView .wrform input { flex: 1; min-width: 140px; }
 

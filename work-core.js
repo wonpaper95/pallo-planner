@@ -64,5 +64,12 @@ const dayTag = (key) => {
   if (h) return { cls: "hol", tag: /대체/.test(h) ? "대체공휴일" : /임시/.test(h) ? "임시공휴일" : "공휴일", name: h.replace(/ 대체공휴일|\(임시공휴일\)/, ""), full: h };
   return new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8)).getDay() === 5 ? { cls: "fri", tag: "휴무", name: "", full: "공식 휴무" } : null;
 };
-window.WRC = { holiday, dayTag, KD, split, slotsOf, num, parseShift, off, needReason, planText, DAYSETS, mins, shiftLine };
+// 근무표 만들기: 지난달 줄 + 이 달에 이미 있는 줄(대타 명단이 먼저 만든 줄) 합치기 → 새 순서(sort 1..). 같은 사람(괄호 뺀 이름)은 이 달 줄(id)을 살리고 이름·근무시간·특이사항은 지난달 것
+const bare = (s) => String(s ?? "").replace(/\s*\(.*\)\s*$/, "").trim();
+function mergeRows(prev, cur) {
+  const left = [...cur], take = (p) => { const i = left.findIndex((c) => c.kind === p.kind && bare(c.name) === bare(p.name)); return i < 0 ? {} : left.splice(i, 1)[0]; };
+  const mine = prev.map((p) => ({ ...take(p), kind: p.kind, name: p.name, shift: p.shift, memo: p.memo })), st = (x) => x.kind === "staff";
+  return [...mine.filter(st), ...left.filter(st), ...mine.filter((x) => !st(x)), ...left.filter((x) => !st(x))].map((x, n) => ({ ...x, sort: n + 1 }));
+}
+window.WRC = { holiday, dayTag, KD, split, slotsOf, num, parseShift, off, needReason, planText, DAYSETS, mins, shiftLine, mergeRows };
 })();

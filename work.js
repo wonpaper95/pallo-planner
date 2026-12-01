@@ -6,7 +6,7 @@
 (() => {
 const WR = (window.WR = { team: null, ym: null, month: null, rows: [], cells: new Map(), people: [], docs: [], shifts: [], only: null, shell: "" });
 const V = () => document.getElementById("wrView");
-const { KD, slotsOf, num, parseShift, off, needReason, planText, DAYSETS, mins, shiftLine, dayTag } = WRC;
+const { KD, slotsOf, num, parseShift, off, needReason, planText, DAYSETS, mins, shiftLine, dayTag, mergeRows } = WRC;
 const SL = { am: "오전", pm: "오후", d: "" };
 const KIND = { need: "대타 필요한 사람", done: "대타 해준 사람" };
 const admin = () => myRole === "admin";
@@ -138,7 +138,8 @@ function renderGrid() {
     body += `<tr class="${r.kind} g-${g}" data-row="${r.id}"><th class="wrname"><button data-act="row">${lab}</button></th>${ds.map((d) => d.slots.map((s) => cell(r, d, s)).join("")).join("")}</tr>`;
   }
   if (WR.only) for (const r of WR.rows) if (r.kind === "staff" && groupOf(r) !== WR.only) totH += rowHours(r); // 합계는 그대로 전체
-  box.innerHTML = `<div class="wrscroll"><table class="wrgrid"><thead><tr><th class="wrname" rowspan="2">이름 · 근무시간</th>${head1}</tr><tr>${head2}</tr></thead><tbody>${body}</tbody>
+  const pre = WR.month ? "" : `<div class="wrempty wrpre"><div class="mut">${ymLabel(WR.ym)} 근무표를 아직 안 만들었어요 — 지금은 조교체크리스트 대타 명단에서 먼저 들어온 줄만 있어요.</div><button class="btn" data-act="newmonth">지난달 명단으로 ${ymLabel(WR.ym)} 근무표 만들기</button></div>`; // 근무표 만들기 = work_months 생김. 대타 트리거는 줄만 만듦 (신고 #73)
+  box.innerHTML = `${pre}<div class="wrscroll"><table class="wrgrid"><thead><tr><th class="wrname" rowspan="2">이름 · 근무시간</th>${head1}</tr><tr>${head2}</tr></thead><tbody>${body}</tbody>
     ${jo() ? "" : `<tfoot><tr><th class="wrname"><b>합계</b><span class="wrtot">${hrs(totH)} · ${won(totH * rate())}</span></th><td colspan="${ncol}"></td></tr></tfoot>`}</table></div>`;
   const hols = ds.filter((d) => d.tag?.cls === "hol" && !d.out);
   V().querySelector("#wrHol").innerHTML = `${hols.length ? `<span class="hol">공휴일</span> ${hols.map((d) => `${+d.k.slice(5, 7)}/${+d.k.slice(8)}(${KD[d.dw]}) ${esc(d.tag.full)}`).join(" · ")} ` : ""}<span class="fri">금요일</span> 공식 휴무`;
@@ -230,18 +231,25 @@ async function move(dir) {
   [list[i], list[j]] = [list[j], list[i]]; list.forEach((x, n) => (x.sort = n + 1)); WR.rows = list; renderGrid();
   const rs = await Promise.all(list.map((x) => sb.from("work_rows").update({ sort: x.sort }).eq("id", x.id))); rs.some((x) => fail(x.error));
 }
-async function newMonth() { // 이 달이 비었으면: 기록 있는 가장 최근 달의 줄(이름·근무시간·특이사항)·시급·안내를 복사
+async function newMonth() { // 근무표 만들기: 기록 있는 가장 최근 달의 줄(이름·근무시간·특이사항)·시급·안내를 복사. 대타 명단이 먼저 넣은 줄이 있으면 합침 (같은 사람은 한 줄)
   const t = WR.team, ym = WR.ym;
   const last = await sb.from("work_rows").select("ym").eq("team_id", t).lt("ym", ym).order("ym", { ascending: false }).limit(1);
-  if (fail(last.error)) return;
+  if (fail(last.error)) return false;
   const from = last.data[0]?.ym;
   const [rs, mo] = from ? await Promise.all([sb.from("work_rows").select("kind,name,shift,memo,sort").eq("team_id", t).eq("ym", from).order("sort").order("id"), sb.from("work_months").select("rate,notice").eq("team_id", t).eq("ym", from).maybeSingle()]) : [{ data: [] }, { data: null }];
-  if (fail(rs.error) || fail(mo.error)) return;
-  const rows = rs.data.length ? rs.data : [{ kind: "need", name: KIND.need, shift: "", memo: "", sort: 1 }, { kind: "done", name: KIND.done, shift: "", memo: "", sort: 2 }];
-  if (fail((await sb.from("work_months").upsert({ team_id: t, ym, rate: mo.data?.rate ?? 10320, notice: mo.data?.notice ?? "" })).error)) return;
-  if (fail((await sb.from("work_rows").insert(rows.map((x) => ({ ...x, team_id: t, ym })))).error)) return;
+  if (fail(rs.error) || fail(mo.error)) return false;
+  const base = rs.data.length ? rs.data : [{ kind: "need", name: KIND.need, shift: "", memo: "" }, { kind: "done", name: KIND.done, shift: "", memo: "" }];
+  if (fail((await sb.from("work_months").upsert({ team_id: t, ym, rate: mo.data?.rate ?? 10320, notice: mo.data?.notice ?? "" })).error)) return false;
+  const list = mergeRows(base, WR.rows), pick = ({ kind, name, shift, memo, sort }) => ({ kind, name, shift, memo, sort });
+  const add = list.filter((x) => !x.id).map((x) => ({ ...pick(x), team_id: t, ym })), upd = list.filter((x) => x.id);
+  if (add.length && fail((await sb.from("work_rows").insert(add)).error)) return false;
+  if ((await Promise.all(upd.map((x) => sb.from("work_rows").update(pick(x)).eq("id", x.id)))).some((r) => fail(r.error))) return false;
+  if (upd.length) { // 대타 명단을 다시 적용 → 그때 줄이 없던 빠진 사람에게도 🔴 칸. ponytail: 이 달에 시작한 대타만 (지난달에서 이어진 대타는 지난달 칸을 다시 만들어 고친 값을 덮을 수 있어서 건너뜀)
+    const s = await sb.from("jc_subs").select("id,in_name").eq("team_id", t).gte("start_day", ym).lt("start_day", ymAdd(ym, 1));
+    if (!s.error) await Promise.all(s.data.map((x) => sb.from("jc_subs").update({ in_name: x.in_name }).eq("id", x.id)));
+  }
   toast(from ? `${ymLabel(from)} 명단으로 만들었어요` : "새 근무표를 만들었어요");
-  WR.load();
+  await WR.load(); return true;
 }
 const saveMonth = (patch) => sb.from("work_months").upsert({ team_id: WR.team, ym: WR.ym, rate: rate(), notice: WR.month?.notice ?? "", ...patch }).then((r) => { if (!fail(r.error)) WR.month = { ...(WR.month ?? {}), ...patch }; });
 
@@ -328,7 +336,10 @@ function bind() {
     if (f.dataset.f === "row") {
       const name = f.name.value.trim(); if (!name) return toast("이름을 넣어 주세요");
       if (!f.shiftPick.value) return toast("근무시간을 골라 주세요");
-      if (!WR.month) await saveMonth({});
+      if (!WR.month) { // 근무표 안 만든 달이면 지난달 명단부터 (조교 한 명만 있는 달이 되면 나머지 이름이 안 넘어옴)
+        if (!(await newMonth())) return;
+        if (WR.rows.some((x) => x.kind === "staff" && x.name === name)) { f.name.value = f.shiftPick.value = ""; return toast(`${name} 님은 지난달 명단에 있어서 이미 들어왔어요`); }
+      }
       const at = WR.rows.findIndex((x) => x.kind !== "staff"), sort = at < 0 ? WR.rows.length + 1 : WR.rows[at].sort; // 대타 줄 위에
       if (at >= 0) await Promise.all(WR.rows.slice(at).map((x) => sb.from("work_rows").update({ sort: x.sort + 1 }).eq("id", x.id)));
       r = await sb.from("work_rows").insert({ team_id: t, ym: WR.ym, kind: "staff", name, shift: f.shiftPick.value === "__none" ? "" : f.shiftPick.value, sort });
