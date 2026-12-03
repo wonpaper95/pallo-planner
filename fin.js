@@ -5,8 +5,9 @@
 (() => {
 const FN = (window.FN = { team: null, month: null, rows: [], cfg: null, access: null, files: new Map(), plan: [], q: "", f: {}, miss: false, diffOnly: false, shell: "" });
 const V = () => document.getElementById("fnView");
-const { OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt } = FNC;
+const { OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt, OWN_K, ownSum, ownCarry } = FNC;
 const admin = () => myRole === "admin";
+const feePct = () => FN.cfg?.fee_pct ?? 7; // 결제수수료 % (지점 설정, 대표 12-03 5→7)
 const jo = () => myRole === "assistant";
 const canEdit = () => !jo();
 const won = (n) => (n < 0 ? "−" : "") + "₩" + Math.abs(Math.round(n)).toLocaleString("ko-KR");
@@ -28,10 +29,10 @@ FN.load = async function () {
   const t = FN.team, m = FN.month;
   await save.catch(() => {}); // 저장 중인 칸이 끝난 뒤에 읽기
   const e0 = edits;
-  const [r, c, a, pl] = await Promise.all([
+  const [r, c, a, pl, ow] = await Promise.all([
     sb.from("fin_rows").select(COLS).eq("team_id", t).eq("month", m).is("deleted_at", null).order("sort").order("updated_at"),
     sb.from("fin_config").select("*").eq("team_id", t).maybeSingle(),
-    sb.from("fin_access").select("*").eq("team_id", t).maybeSingle(), plans(t, m)]);
+    sb.from("fin_access").select("*").eq("team_id", t).maybeSingle(), plans(t, m), own(t, m)]);
   if ([r, c, a].some((x) => fail(x.error)) || t !== FN.team || m !== FN.month) return;
   let files = new Map();
   if (admin() && r.data.some((x) => x.files)) {
@@ -39,10 +40,66 @@ FN.load = async function () {
     if (!f.error) for (const x of f.data) files.set(x.row_id, [...(files.get(x.row_id) ?? []), x]);
   }
   if (edits !== e0) return FN.load(); // 읽는 사이 칸을 고쳤으면 이 결과는 옛날 것 — 그대로 그리면 방금 쓰고 Tab 으로 떠난 칸이 빈칸으로 보임 (신고 마야)
-  Object.assign(FN, { rows: r.data, cfg: c.data, access: a.data, files, plan: pl });
+  Object.assign(FN, { rows: r.data, cfg: c.data, access: a.data, files, plan: pl, own: ow });
   render();
   listen();
 };
+
+// 🔒 대표만 보는 고정비·변동비 (fin_owner, 대표 12-03) — 대표(admin) = 전 지점, 지점 대표(fin_owner_viewers — 구미 박혁) = 그 지점만 (DB 도 같게)
+// 볼 수 없으면 undefined(칸 없음), 못 읽으면 null. 이 달 줄이 없으면 가장 최근 달 것을 복사 (고정비 = 금액째, 변동비 = 항목만). 불러오기가 겹쳐도 한 번만 복사
+const OWN_COLS = "id, kind, name, amount, note, sort", carried = new Map();
+const ownQ = (t, m) => sb.from("fin_owner").select(OWN_COLS).eq("team_id", t).eq("month", m).order("sort").order("id");
+async function ownAllowed(t) {
+  if (admin()) return true;
+  if (jo()) return false;
+  const uid = previewTeam ? previewUser : me?.id; // 👀 미리보기 = 보는 그 사람 기준 (지점만 고른 미리보기는 일반 매니저 화면)
+  if (!uid) return false;
+  const { data } = await sb.from("fin_owner_viewers").select("team_id").eq("user_id", uid).eq("team_id", t).maybeSingle();
+  return !!data;
+}
+async function own(t, m) {
+  if (!(await ownAllowed(t))) return undefined;
+  const r = await ownQ(t, m);
+  if (r.error) return null;
+  if (r.data.length) return r.data;
+  const k = `${t}|${m}`;
+  if (!carried.has(k)) carried.set(k, (async () => {
+    const p = await sb.from("fin_owner").select("month").eq("team_id", t).lt("month", m).order("month", { ascending: false }).limit(1);
+    if (p.error) return null;
+    if (!p.data.length) return [];
+    const src = await ownQ(t, p.data[0].month);
+    if (src.error) return null;
+    const ins = await sb.from("fin_owner").insert(ownCarry(src.data).map((x) => ({ ...x, team_id: t, month: m }))).select(OWN_COLS);
+    return ins.error ? null : ins.data.sort((a, b) => a.sort - b.sort || a.id - b.id);
+  })());
+  const out = await carried.get(k);
+  if (out === null) carried.delete(k); // 실패면 다음에 다시
+  return out;
+}
+async function ownSave(inp) {
+  const r = FN.own?.find((x) => String(x.id) === inp.dataset.oid); if (!r) return;
+  const k = inp.dataset.ok, raw = inp.value.trim(), v = k === "amount" ? (raw === "" ? null : toNum(raw)) : raw;
+  const show = (x) => (x == null ? "" : fmtNum(x));
+  if (k === "amount" && raw !== "" && v === null) { toast("금액은 숫자만 적어요 (예: 50000)"); inp.value = show(r.amount); return; }
+  if (String(v ?? "") === String(r[k] ?? "")) { if (k === "amount") inp.value = show(v); return; }
+  const was = r[k]; r[k] = v; if (k === "amount") inp.value = show(v);
+  const { error } = await sb.from("fin_owner").update({ [k]: v }).eq("id", r.id);
+  if (fail(error)) { r[k] = was; return render(); }
+  if (k === "amount") render(); // 합계 다시
+}
+async function ownAdd(kind) {
+  const sort = Math.max(0, ...FN.own.filter((r) => r.kind === kind).map((r) => r.sort)) + 1;
+  const { data, error } = await sb.from("fin_owner").insert({ team_id: FN.team, month: FN.month, kind, sort }).select(OWN_COLS).single();
+  if (fail(error)) return;
+  FN.own.push(data); render();
+  V().querySelector(`input[data-oid="${data.id}"][data-ok="name"]`)?.focus();
+}
+async function ownDel(id) {
+  const r = FN.own?.find((x) => String(x.id) === id); if (!r) return;
+  if ((r.name || r.amount != null) && !confirm(`'${r.name || "이 줄"}' 줄을 지울까요?\n(이 달에서만 지워져요 · 되살릴 수 없어요)`)) return;
+  if (fail((await sb.from("fin_owner").delete().eq("id", r.id)).error)) return;
+  FN.own = FN.own.filter((x) => x !== r); render();
+}
 
 // 🔁 스탭페이 예정 줄 (대표 11-30): 지난달 날짜의 스탭페이 줄(회차 n/N) → 이 달 같은 날에 다음 회차를 주황 줄로. 저장 안 한 줄이라 합계·시트 밖
 // [✓ 결제됨] = 진짜 줄로 넣음(연두) · [✕] = 지운 줄로 넣어 둠(🗑 지운 줄에서 되살리기). 넣는 줄 id = 원래 줄 id 로 정해짐 → 두 번 안 들어가고, 넣은 뒤엔 다시 안 뜸
@@ -131,14 +188,14 @@ function render() {
   V().querySelector("#fnQ")?.classList.toggle("hidden", gate);
   if (gate) { box.innerHTML = joGate(); return renderStatus(); }
   // 다시 그려도 적던 자리 그대로: 표 스크롤(가로·세로) + 지금 적고 있는 칸(포커스·글자·커서) — 안 하면 몇 자 치다 표가 맨 위로 튐 (신고 세연)
-  const a = document.activeElement, cur = box.contains(a) && a.matches?.("input[data-id][data-k], select[data-id][data-k]") ? { id: a.dataset.id, k: a.dataset.k, v: a.value, s: a.selectionStart, e: a.selectionEnd } : null;
+  const a = document.activeElement, cur = box.contains(a) && a.matches?.("input[data-id][data-k], select[data-id][data-k], input[data-oid][data-ok]") ? { sel: a.dataset.oid ? `input[data-oid="${a.dataset.oid}"][data-ok="${a.dataset.ok}"]` : `input[data-id="${a.dataset.id}"][data-k="${a.dataset.k}"], select[data-id="${a.dataset.id}"][data-k="${a.dataset.k}"]`, v: a.value, s: a.selectionStart, e: a.selectionEnd } : null;
   // ↑ 입력칸만 — [플래너 값 유지] 버튼도 data-id·data-k 가 있어 칸으로 착각 → 그 칸에 빈 값을 넣고 떠날 때 저장하던 것 (신고 마야)
   if (cur && composing) { pendingRender = true; return; } // 한글 조합 중엔 조합 끝나고 그림
   const keep = [...V().querySelectorAll(".fnscroll")].map((x) => [x.scrollLeft, x.scrollTop]);
-  box.innerHTML = summaryHtml() + (canEdit() ? diffHtml() : "") + (admin() ? accessHtml() : "") + saleHtml() + bookHtml() + costHtml() + depositHtml() + dailyHtml();
+  box.innerHTML = summaryHtml() + ownHtml() + (canEdit() ? diffHtml() : "") + (admin() ? accessHtml() : "") + saleHtml() + bookHtml() + costHtml() + depositHtml() + dailyHtml();
   V().querySelectorAll(".fnscroll").forEach((x, i) => { if (keep[i]) [x.scrollLeft, x.scrollTop] = keep[i]; });
   // pend = 다시 그리기 전에 적던 글자 → 칸 떠날 때 저장 (프로그램으로 넣은 값엔 change 가 안 와서)
-  const el = cur && box.querySelector(`input[data-id="${cur.id}"][data-k="${cur.k}"], select[data-id="${cur.id}"][data-k="${cur.k}"]`);
+  const el = cur && box.querySelector(cur.sel);
   if (el) { if (el.value !== cur.v) { el.value = cur.v; el.dataset.pend = 1; } el.focus({ preventScroll: true }); try { if (cur.s != null) el.setSelectionRange(cur.s, cur.e); } catch {} }
   renderStatus(); pinHeads(); paintSel();
 }
@@ -191,9 +248,26 @@ function joGate() {
     ${s === "requested" ? `<div class="mut">요청을 보냈어요 — 대표님 승인을 기다리는 중이에요</div>` : `<button class="btn" data-act="request">재무 보기 요청</button><div class="mut">승인되면 이 지점 조교 링크로 볼 수 있어요 (보기만)</div>`}</section>`;
 }
 function summaryHtml() {
-  const s = summary(visible(), FN.cfg?.fee_pct ?? 5);
+  const s = summary(visible(), feePct());
   const card = (k, v, cls = "") => `<div class="fncard ${cls}"><small>${k}</small><b>${won(v)}</b></div>`;
-  return `<section class="fncards">${card("매출 (+)", s.plus)}${card("환불 (−)", s.minus, "neg")}${card("순매출", s.net)}${card("비용 합계", s.cost)}${card(`결제수수료 ${FN.cfg?.fee_pct ?? 5}%`, s.fee)}${s.book ? card("교재값 (+)", s.book) : ""}${card("수익", s.profit, s.profit < 0 ? "neg" : "pos")}</section>`;
+  const top = `<section class="fncards">${card("매출 (+)", s.plus)}${card("환불 (−)", s.minus, "neg")}${card("순매출", s.net)}${card("비용 합계", s.cost)}${card(`결제수수료 ${feePct()}%`, s.fee)}${s.book ? card("교재값 (+)", s.book) : ""}${card("수익", s.profit, s.profit < 0 ? "neg" : "pos")}</section>`;
+  if (!FN.own) return top;
+  const f = ownSum(FN.own, "fixed"), v = ownSum(FN.own, "var"), fin = s.profit - f - v; // 🔒 대표만: 위 수익 − 대표 고정비 − 대표 변동비
+  return top + `<section class="fncards fnowncards">${card("🔒 수익 (위)", s.profit, s.profit < 0 ? "neg" : "")}${card("− 대표 고정비", f)}${card("− 대표 변동비", v)}${card("= 🔒 최종 수익", fin, fin < 0 ? "neg" : "pos")}</section>`;
+}
+// 🔒 대표만 보는 비용 표 (고정비 | 변동비 나란히) — 칸은 data-oid·data-ok (매출·비용 표의 data-id·data-k 와 안 섞이게: 저장·범위 복사·방향키는 그 표들 것)
+function ownHtml() {
+  if (FN.own === undefined) return ""; // 볼 수 없는 사람
+  if (!FN.own) return `<section class="fnpanel mut">🔒 대표 비용 표를 못 읽었어요 — 잠시 뒤 다시 열어 주세요</section>`;
+  const tbl = (kind) => {
+    const rs = FN.own.filter((r) => r.kind === kind);
+    return `<div class="fnown"><div class="fnownh"><b>${OWN_K[kind]}</b><span>${won(ownSum(rs, kind))}</span><small class="mut">${rs.length}개</small><button class="btn ghost" data-act="own-add" data-kind="${kind}">+ 줄</button></div>
+      <table class="fnotbl"><thead><tr><th>항목</th><th>금액</th><th>비고</th><th></th></tr></thead><tbody>
+      ${rs.map((r) => `<tr><td><input data-oid="${r.id}" data-ok="name" value="${esc(r.name)}" placeholder="항목 이름"></td><td><input class="num" inputmode="numeric" data-oid="${r.id}" data-ok="amount" value="${r.amount == null ? "" : fmtNum(r.amount)}" placeholder="금액"></td><td><input data-oid="${r.id}" data-ok="note" value="${esc(r.note)}"></td><td><button data-act="own-del" data-oid="${r.id}" title="줄 지우기 (이 달만)">🗑</button></td></tr>`).join("") || `<tr><td colspan="4" class="mut fnnone">아직 없어요 — 오른쪽 위 + 줄</td></tr>`}
+      </tbody></table></div>`;
+  };
+  return `<section class="fnpanel fnownp"><div class="fngbar"><h3>🔒 대표만 보는 비용 <small class="mut">매니저·조교 화면, 지점 시트, 본사 재무제표엔 안 나가요 · 다음 달을 처음 열면 고정비는 금액째, 변동비는 항목만 넘어가요</small></h3></div>
+    <div class="fnowngrid">${tbl("fixed")}${tbl("var")}</div></section>`;
 }
 // 🔀 시트와 다른 곳: 칸마다 두 값을 보여 주고 정리. 정리 전 합계는 플래너 값
 const whoOf = (r) => r.kind === "sale" ? `매출 · ${[shortDay(String(r.vals.날짜 ?? "")), r.vals.이름].filter(Boolean).join(" ") || "(이름 없음)"}` : `비용 · ${[r.vals.구분, r.vals.사용처].filter(Boolean).join(" ") || "(사용처 없음)"}`;
@@ -253,7 +327,7 @@ function saleHtml() {
     <tbody>${rows.map((r) => { const [m, tr] = trOf(r); return `${tr}${SALE_H.map((k) => cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("") + pl.map(planTr).join("") || `<tr><td colspan="${SALE_H.length + 2}" class="mut fnnone">${FN.miss ? "덜 쓴 줄이 없어요 👍" : FN.q || FK.some((k) => FN.f[k]) ? "찾는 줄이 없어요" : "아직 없어요"}</td></tr>`}</tbody></table></div></section>`;
 }
 function costHtml() {
-  const rows = sorted("cost").filter((r) => !isDeposit(r) && !isBook(r)), s = summary(rows, 0), fee = summary(visible(), FN.cfg?.fee_pct ?? 5).fee;
+  const rows = sorted("cost").filter((r) => !isDeposit(r) && !isBook(r)), s = summary(rows, 0), fee = summary(visible(), feePct()).fee;
   const secs = [...SECTIONS, ...new Set(rows.map((r) => (r.vals.구분 || "").trim() || "기타").filter((x) => !SECTIONS.includes(x)))];
   const cols = COST_H.filter((k) => k !== "구분");
   const body = secs.map((sec) => {
@@ -262,7 +336,7 @@ function costHtml() {
     const tot = (s.bySec[sec] ?? 0) + (sec === "고정비" ? fee : 0);
     return `<tbody class="fnsec"><tr class="fnsech"><th colspan="${cols.length + 2}"><span>${esc(sec)}</span><b>${won(tot)}</b>${canEdit() ? `<button class="btn ghost" data-act="add" data-kind="cost" data-sec="${esc(sec)}">+ 줄</button>` : ""}</th></tr>
       ${rs.map((r) => { const [m, tr] = trOf(r); return `${tr}${cols.map((k) => k === "근무시간" && sec !== "행정조교" ? "<td></td>" : cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("")}
-      ${sec === "고정비" ? `<tr class="fnauto"><td></td><td>결제수수료 (순매출 × ${FN.cfg?.fee_pct ?? 5}%) <small class="mut">자동</small></td><td class="num">${fee.toLocaleString("ko-KR")}</td><td colspan="${cols.length - 1}"></td></tr>` : ""}</tbody>`;
+      ${sec === "고정비" ? `<tr class="fnauto"><td></td><td>결제수수료 (순매출 × ${feePct()}%) <small class="mut">자동</small></td><td class="num">${fee.toLocaleString("ko-KR")}</td><td colspan="${cols.length - 1}"></td></tr>` : ""}</tbody>`;
   }).join("");
   return `<section class="fnpanel"><div class="fngbar"><h3>비용 <small class="mut">${rows.length}건 · ${won(s.cost + fee)} (수수료 포함)</small></h3>${missBtn(visible().filter((r) => r.kind === "cost" && missing(r).length).length)}<small class="mut">행정조교는 근무시간을 적으면 금액 = 시급 ${(FN.cfg?.rate ?? 10320).toLocaleString("ko-KR")}원 × 시간</small></div>
     <div class="fnscroll fnfull"><table class="fntbl fncost"><thead><tr>${cols.map((k) => `<th>${k}</th>`).join("")}${jo() ? "" : "<th>📎</th>"}${canEdit() ? "<th></th>" : ""}</tr></thead>${body}</table></div></section>`;
@@ -497,7 +571,7 @@ function cfgDlg() {
     <label>구글 시트 주소 <small class="mut">비우면 연동 끔 · 다른 시트로 바꾸면 플래너 내용이 새 시트에 다시 써져요</small><input name="sheet" value="${c.sheet_id ? `https://docs.google.com/spreadsheets/d/${esc(c.sheet_id)}/edit` : ""}" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
     <label>매출 탭 이름 <small class="mut">{YYYYMM} = 202610 처럼 달로 바뀜</small><input name="sale_tab" value="${esc(c.sale_tab ?? "{YYYYMM} 매출(플래너)")}"></label>
     <label>비용 탭 이름<input name="cost_tab" value="${esc(c.cost_tab ?? "{YYYYMM} 비용(플래너)")}"></label>
-    <div class="fnrow"><label>조교 시급<input name="rate" type="number" min="1000" max="100000" value="${c.rate ?? 10320}"></label><label>결제수수료 %<input name="fee_pct" type="number" min="0" max="30" step="0.1" value="${c.fee_pct ?? 5}"></label></div>
+    <div class="fnrow"><label>조교 시급<input name="rate" type="number" min="1000" max="100000" value="${c.rate ?? 10320}"></label><label>결제수수료 %<input name="fee_pct" type="number" min="0" max="30" step="0.1" value="${c.fee_pct ?? 7}"></label></div>
     <p class="mut">시트의 플래너 탭에 적어도 플래너로 들어와요 (플래너 값과 다른 칸은 양쪽에 표시). 열 순서를 바꿔도 되고, 다른 열을 더 붙여도 그 열은 안 건드려요. <b>플래너ID 칸</b>만 지우지 마세요. 처음 대표 계정 Apps Script 에 FIN_KEY 가 있어야 해요.</p>
     <menu><button class="btn ghost" value="cancel">취소</button><button class="btn" value="ok">저장하고 맞추기</button></menu></form>`;
   dlg.onclose = async () => {
@@ -518,6 +592,8 @@ document.addEventListener("click", async (e) => {
   if (a === "sync") return syncNow(true);
   if (a === "cfg") return cfgDlg();
   if (a === "trash") return trashDlg();
+  if (a === "own-add") return ownAdd(b.dataset.kind);
+  if (a === "own-del") return ownDel(b.dataset.oid);
   if (a === "add") return addRow(b.dataset.kind, b.dataset.sec);
   if (a === "del") return delRow(b.dataset.id);
   if (a === "plan-ok" || a === "plan-no") return planDo(b, a === "plan-ok");
@@ -537,10 +613,11 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.matches("#fnView select[data-f]")) { FN.f[e.target.dataset.f] = e.target.value; return render(); }
+  if (e.target.matches("#fnView input[data-oid]")) return ownSave(e.target);
   if (e.target.id === "fnTeam") { FN.team = +e.target.value; FN.lastDel = null; try { localStorage.setItem("fn-team", FN.team); } catch {} FN.shell = ""; return FN.load(); }
   if (e.target.matches("#fnView input[data-id], #fnView select[data-id]")) { saveCell(e.target); if (e.target.tagName === "SELECT") { e.target.className = `fnchip ${chip(e.target.dataset.k, e.target.value)}`; if (e.target.dataset.k === "결제수단") e.target.closest("tr")?.classList.toggle("fnstep", e.target.value === "스탭페이"); } }
 });
-document.addEventListener("focusout", (e) => { if (e.target.dataset?.pend && e.target.matches("#fnView input[data-id]")) { delete e.target.dataset.pend; saveCell(e.target); } });
+document.addEventListener("focusout", (e) => { if (e.target.dataset?.pend && e.target.matches("#fnView input[data-id], #fnView input[data-oid]")) { delete e.target.dataset.pend; e.target.dataset.oid ? ownSave(e.target) : saveCell(e.target); } });
 document.addEventListener("toggle", (e) => { if (e.target.matches?.("#fnView .fnhelp")) try { localStorage.setItem("fn-help", e.target.open ? "1" : "0"); } catch {} }, true);
 document.addEventListener("paste", (e) => {
   const t = e.target; if (!t.matches?.("#fnView input[data-id][data-k]")) return;
@@ -596,6 +673,12 @@ document.addEventListener("keydown", (e) => {
   const to = list[list.indexOf(t) + (dy || dx)];
   if (!to) { if (k === "Enter") t.blur(); return; }
   e.preventDefault(); to.focus(); to.select?.(); to.scrollIntoView({ block: "nearest", inline: "nearest" });
+});
+document.addEventListener("keydown", (e) => { // 🔒 대표 비용 표: Enter = 저장하고 아래 줄 같은 칸 (Shift+Enter 위), 끝이면 칸 떠남
+  const t = e.target; if (e.key !== "Enter" || e.isComposing || !t.matches?.("#fnView input[data-oid]")) return;
+  e.preventDefault();
+  const list = [...t.closest("table").querySelectorAll(`input[data-ok="${t.dataset.ok}"]`)], to = list[list.indexOf(t) + (e.shiftKey ? -1 : 1)];
+  if (to) { to.focus(); to.select(); } else t.blur();
 });
 document.addEventListener("keydown", (e) => { // ⌘Z (칸 밖) = 방금 🗑 지운 줄 되살리기. 칸 안에선 평소처럼 글자 되돌리기
   if (view !== "fn" || !FN.lastDel?.length || !(e.ctrlKey || e.metaKey) || e.shiftKey || !(e.code === "KeyZ" || e.key.toLowerCase() === "z") || document.activeElement?.matches?.("input, select, textarea") || document.querySelector("dialog[open]")) return;

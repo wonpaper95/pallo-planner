@@ -147,7 +147,7 @@ for (const tm of TM) M.forEach((m, mi) => {
   for (const [r, nm] of [[rent, "월세_계약서사본.pdf"], [rent, "월세_입금확인.jpg"], [ad, "메타_결제내역.pdf"]]) if (r) { r.files++; files.push({ id: files.length + 1, row_id: r.id, team_id: T.en, path: `${T.en}/${r.id}/${nm}`, file_name: nm, by_name: "이서연", created_at: iso(addD(TD, -2), "11:00") }); }
 }
 put("fin_rows", fin); put("fin_files", files);
-put("fin_config", TM.filter((x) => x.sheet).map((tm) => ({ team_id: tm.id, sheet_id: `DEMO-SHEET-${tm.key.toUpperCase()}-0001`, sale_tab: "{YYYYMM} 매출(플래너)", cost_tab: "{YYYYMM} 비용(플래너)", rate: RATE, fee_pct: 5, last_sync: new Date(NOWMS - 4 * 60000).toISOString(), last_error: null })));
+put("fin_config", TM.filter((x) => x.sheet).map((tm) => ({ team_id: tm.id, sheet_id: `DEMO-SHEET-${tm.key.toUpperCase()}-0001`, sale_tab: "{YYYYMM} 매출(플래너)", cost_tab: "{YYYYMM} 비용(플래너)", rate: RATE, fee_pct: 7, last_sync: new Date(NOWMS - 4 * 60000).toISOString(), last_error: null })));
 put("fin_access", [{ team_id: T.en, status: "requested", requested_at: iso(TD, "09:10"), decided_at: null, notified_at: null }, { team_id: T.jp, status: "open", requested_at: iso(addD(TD, -6), "10:00"), decided_at: iso(addD(TD, -6), "13:00"), notified_at: null }, { team_id: T.bs, status: "closed", requested_at: null, decided_at: null, notified_at: null }]);
 Object.assign(rpc, {
   consult_target: () => 8,

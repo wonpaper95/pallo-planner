@@ -104,6 +104,11 @@ function below(rows, id) {
   for (let j = i + 1, need = sort + 1; j < list.length && list[j].sort < need; j++, need++) bump.push([list[j].id, need]);
   return { sort, bump };
 }
+// 🔒 대표만 보는 고정비·변동비 (fin_owner, 대표 12-03) — 줄 = { kind: fixed|var, name, amount, note, sort }
+const OWN_K = { fixed: "고정비", var: "변동비" };
+const ownSum = (rows, kind) => rows.filter((r) => r.kind === kind).reduce((n, r) => n + (toNum(r.amount) ?? 0), 0);
+// 새 달을 처음 열 때 가장 최근 달 줄을 복사: 고정비 = 금액·비고째, 변동비 = 항목 이름만 (금액은 그 달에 새로)
+const ownCarry = (prev) => prev.map((r) => r.kind === "fixed" ? { kind: r.kind, name: r.name, amount: r.amount ?? null, note: r.note ?? "", sort: r.sort } : { kind: r.kind, name: r.name, amount: null, note: "", sort: r.sort });
 const NUMH = new Set(["매출", "금액", "근무시간"]);
 // 📋 범위 복사·붙이기 (엑셀·구글 시트처럼): 탭 = 옆 칸, 줄바꿈 = 아래 줄, 탭·줄바꿈·따옴표가 든 칸은 "따옴표" (시트와 같은 규칙)
 const toTsv = (grid) => grid.map((row) => row.map((v) => { v = String(v ?? ""); return /[\t\n\r"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }).join("\t")).join("\n");
@@ -127,5 +132,5 @@ function parseTsv(text) {
   return out;
 }
 const normCell = (h, v, month) => (h === "날짜" ? normDate(v, month) : NUMH.has(h) && v !== "" ? toNum(v) ?? v : v);
-window.FNC = { isStep, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
+window.FNC = { OWN_K, ownSum, ownCarry, isStep, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
 })();
