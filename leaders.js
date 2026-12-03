@@ -210,58 +210,66 @@ function subTable(sm, gone = false) { // gone: 👋 그만둔 서브·대기만 
     ${rs.length ? `<div class="ldtw"><table><tr><th>이름</th><th>가능 요일·시간 <small class="agh">✏️ 눌러서 적기</small></th><th>첫 시작일</th>${rapTh()}<th>${ym(sm)} 대타</th><th>승격 후보</th><th>🔢 참여 · 📜 자격증</th><th>그만둠</th><th>메모</th></tr>${body}</table></div>` : `<div class="card mut" style="padding:12px">아직 서브리더가 없어요 — <b>+ 서브리더 추가</b></div>`}</section>`;
 }
 
-// 📒 명단표 (제안 은서·대구일중 #72): 보드·리스트와 연동 없이 매니저가 직접 적고 지우는 리더 명단 — 엑셀처럼 칸마다 바로 저장 (DB 0108 leader_sheet, 조교 X)
-// Enter·↓ 아래 칸(마지막 줄이면 새 줄) · Shift+Enter·↑ 위 칸 · Tab 옆 칸 · 엑셀·시트에서 복사한 범위 붙이기 = 그 칸부터 채우고 모자란 줄은 새로
-const SH = [["level", "레벨", 40], ["name", "이름", 60], ["phone", "전번", 60], ["note", "비고", 500]];
+// 📒 명단표 (제안 은서·대구일중 #72 → #74·#75 칸 나누기): 보드·리스트와 연동 없이 매니저가 직접 적고 지우는 리더 명단 — 엑셀처럼 칸마다 바로 저장 (DB 0108·0110 leader_sheet, 조교 X)
+// 은서님이 보낸 시트 그대로: 월수·화목 오전/오후/저녁 + 토일 오전/오후 블록, 블록마다 레벨·이름·연락처·비고, 빈 줄은 9줄까지 채워 보여 줌
+// 빈 줄에 적으면 그때 줄이 생기고, 한 줄을 다 지우면 그 줄도 없어짐. Enter·↓ 아래 칸(마지막 줄이면 빈 줄 하나 더) · Shift+Enter·↑ 위 칸 · Tab 옆 칸 · 엑셀에서 복사한 범위 = 그 칸부터 아래로 (모자라면 줄 추가)
+const SH = [["level", "레벨", 40], ["name", "이름", 60], ["phone", "연락처", 60], ["note", "비고", 500]];
+const SH_DAYS = [["월수", ["오전", "오후", "저녁"]], ["화목", ["오전", "오후", "저녁"]], ["토일", ["오전", "오후"]]], SH_MIN = 9;
+const shEmpty = (r) => SH.every(([k]) => !String(r[k] ?? "").trim());
 async function renderSheet() {
   const team = LD.team, { data, error } = await sb.from("leader_sheet").select("*").eq("team_id", team).order("sort").order("id");
   if (fail(error) || team !== LD.team || !shOn()) return;
   LD.sheet = data; drawSheet();
 }
-const shTr = (r, i) => `<tr data-sid="${r.id}"><td class="shn">${i + 1}</td>${SH.map(([k, l, n]) => `<td><input data-sk="${k}" value="${esc(r[k] ?? "")}" maxlength="${n}" aria-label="${l}"></td>`).join("")}<td class="shx"><button class="shdel" data-shdel title="이 줄 지우기">🗑</button></td></tr>`;
-function drawSheet(focus) {
+const shTr = (r) => `<tr data-sid="${r.id ?? ""}">${SH.map(([k, l, n]) => `<td><input data-sk="${k}" value="${esc(r[k] ?? "")}" maxlength="${n}" aria-label="${l}"></td>`).join("")}</tr>`;
+function shBlock(slot) { // ponytail: 이 8칸 밖의 줄(예전 빈 줄 slot '')은 안 보임 — 칸 이름 바꾸면 옮기는 SQL 같이
+  const rs = LD.sheet.filter((r) => r.slot === slot), n = rs.filter((r) => r.name.trim()).length;
+  return `<section class="shblk" data-slot="${slot}"><div class="shtit"><b>${slot}</b>${n ? `<span class="mut">${n}명</span>` : ""}</div>
+    <table><colgroup><col class="shlv"><col class="shnm"><col class="shph"><col></colgroup><thead><tr>${SH.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead>
+    <tbody>${[...rs, ...Array.from({ length: Math.max(1, SH_MIN - rs.length) }, () => ({}))].map(shTr).join("")}</tbody></table></section>`;
+}
+function drawSheet() {
   const n = LD.sheet.filter((r) => r.name.trim()).length;
-  V().innerHTML = bar("", false) + `<p class="mut ldhint">📒 직접 적는 리더 명단이에요 — 보드·리더 리스트와 <b>따로</b>예요 (서로 안 바뀌어요). 칸을 고치면 바로 저장 · <kbd>Enter</kbd> 아래 칸 · <kbd>↑</kbd><kbd>↓</kbd> 위아래 · <kbd>Tab</kbd> 옆 칸 · 엑셀·구글 시트에서 복사한 범위를 붙여 넣으면 줄이 알아서 생겨요</p>
-    <section class="ldblk ldsheet"><table><colgroup><col class="shn"><col class="shlv"><col class="shnm"><col class="shph"><col><col class="shx"></colgroup>
-      <thead><tr><th>#</th>${SH.map(([, l]) => `<th>${l}</th>`).join("")}<th></th></tr></thead><tbody>${LD.sheet.map(shTr).join("")}</tbody></table>
-      ${LD.sheet.length ? "" : `<p class="mut shnone">아직 없어요 — 아래 [＋ 줄 추가] 를 누르거나 엑셀에서 복사한 명단을 첫 칸에 붙여 넣어요</p>`}
-      <div class="shfoot"><button class="btn" data-shadd>＋ 줄 추가</button> <span class="mut">${n}명</span></div></section>`;
-  if (!LD.sheet.length) V().querySelector(".ldsheet tbody").innerHTML = shTr({ id: "", level: "", name: "", phone: "", note: "" }, 0); // 빈 표도 첫 칸에 바로 적거나 붙여 넣게 (적으면 그때 줄 생김)
-  if (focus) V().querySelector(`.ldsheet tr[data-sid="${focus[0]}"] [data-sk="${focus[1]}"]`)?.focus();
+  V().innerHTML = bar("", false) + `<p class="mut ldhint">📒 직접 적는 리더 명단이에요 — 보드·리더 리스트와 <b>따로</b>예요 (서로 안 바뀌어요). 빈 줄에 바로 적으면 저장 · 한 줄을 다 지우면 그 줄도 없어져요 · <kbd>Enter</kbd> 아래 칸 · <kbd>↑</kbd><kbd>↓</kbd> 위아래 · <kbd>Tab</kbd> 옆 칸 · 엑셀에서 복사한 범위를 붙여 넣으면 그 칸부터 아래로 채워져요${n ? ` · 모두 <b>${n}명</b>` : ""}</p>
+    <div class="ldsheet">${SH_DAYS.map(([d, ts]) => `<div class="shday">${ts.map((t) => shBlock(`${d} ${t}`)).join("")}</div>`).join("")}</div>`;
 }
 async function shAdd(rows) { // → 새 줄들 (실패면 null)
   const { data, error } = await sb.from("leader_sheet").insert(rows.map((v) => ({ team_id: LD.team, ...v }))).select("*");
   if (fail(error)) return null; LD.sheet.push(...data); return data;
 }
 async function shSave(inp) {
-  const tr = inp.closest("tr"), k = inp.dataset.sk, v = inp.value.trim(), r = LD.sheet.find((x) => x.id == tr.dataset.sid);
-  if (!r) { // 빈 표 첫 줄 — Enter·칸 떠나기가 겹쳐도 한 줄만
-    if (!v) return; if (tr._new) { await tr._new; return shSave(inp); }
-    const [x] = (await (tr._new = shAdd([{ [k]: v }]))) ?? []; if (x) tr.dataset.sid = x.id; return;
-  }
+  const tr = inp.closest("tr"), k = inp.dataset.sk, v = inp.value.trim();
+  if (tr._job) { await tr._job; return shSave(inp); } // 빈 줄에서 Enter·칸 떠나기가 겹쳐도 한 줄만
+  const r = LD.sheet.find((x) => x.id == tr.dataset.sid);
+  if (!r) { if (!v) return; tr._job = shAdd([{ slot: inp.closest(".shblk").dataset.slot, [k]: v }]); const [x] = (await tr._job) ?? []; tr._job = null; if (x) tr.dataset.sid = x.id; return; }
   if (r[k] === v) return;
   const old = r[k]; r[k] = v; // 먼저 바꿔 둠 → 저장 기다리는 사이 다시 그려도 적은 글자 그대로
+  if (shEmpty(r)) { // 한 줄을 다 지움 = 그 줄 없애기 (엑셀처럼)
+    tr._job = Promise.resolve(sb.from("leader_sheet").delete().eq("id", r.id)); const { error } = await tr._job; tr._job = null;
+    if (fail(error)) { r[k] = old; inp.value = old; return; }
+    LD.sheet = LD.sheet.filter((x) => x !== r); tr.dataset.sid = ""; return;
+  }
   const { error } = await sb.from("leader_sheet").update({ [k]: v }).eq("id", r.id); if (fail(error)) { r[k] = old; inp.value = old; }
 }
 const shMove = (inp, dy) => { const tr = inp.closest("tr"), to = dy > 0 ? tr.nextElementSibling : tr.previousElementSibling; to?.querySelector(`[data-sk="${inp.dataset.sk}"]`)?.focus(); return !!to; };
 document.addEventListener("change", (e) => { if (e.target.matches?.("#ldView .ldsheet input[data-sk]")) shSave(e.target); });
-document.addEventListener("keydown", async (e) => {
+document.addEventListener("keydown", (e) => {
   const inp = e.target; if (!inp.matches?.("#ldView .ldsheet input[data-sk]") || e.isComposing) return;
   const down = (e.key === "Enter" && !e.shiftKey) || e.key === "ArrowDown", up = (e.key === "Enter" && e.shiftKey) || e.key === "ArrowUp";
   if (!down && !up) return;
   e.preventDefault();
   if (shMove(inp, down ? 1 : -1) || e.key !== "Enter" || !down) return;
-  await shSave(inp); if (!(await shAdd([{}]))) return; drawSheet([LD.sheet.at(-1).id, inp.dataset.sk]); // 마지막 줄에서 Enter·↓ = 새 줄
+  inp.closest("tbody").insertAdjacentHTML("beforeend", shTr({})); shSave(inp); shMove(inp, 1); // 블록 마지막 줄에서 Enter = 빈 줄 하나 더 (적으면 그때 저장)
 });
 document.addEventListener("paste", async (e) => {
   const inp = e.target; if (!inp.matches?.("#ldView .ldsheet input[data-sk]")) return;
   const grid = FNC.parseTsv(e.clipboardData?.getData("text/plain") ?? "").slice(0, 300);
   if (grid.length < 2 && (grid[0]?.length ?? 0) < 2) return; // 한 칸이면 그냥 붙이기
   e.preventDefault();
-  const keys = SH.map((x) => x[0]), c0 = keys.indexOf(inp.dataset.sk), trs = [...V().querySelectorAll(".ldsheet tbody tr")], r0 = trs.indexOf(inp.closest("tr"));
-  const fill = (line) => Object.fromEntries(line.slice(0, keys.length - c0).map((v, i) => [keys[c0 + i], String(v).slice(0, SH[c0 + i][2])]));
+  const slot = inp.closest(".shblk").dataset.slot, keys = SH.map((x) => x[0]), c0 = keys.indexOf(inp.dataset.sk), trs = [...inp.closest("tbody").children], r0 = trs.indexOf(inp.closest("tr"));
+  const fill = (line) => Object.fromEntries(line.slice(0, keys.length - c0).map((v, i) => [keys[c0 + i], String(v).trim().slice(0, SH[c0 + i][2])]));
   const jobs = [], fresh = [];
-  grid.forEach((line, j) => { const r = LD.sheet.find((x) => x.id == trs[r0 + j]?.dataset.sid), v = fill(line); if (r) jobs.push(sb.from("leader_sheet").update(v).eq("id", r.id).then(({ error }) => !fail(error) && Object.assign(r, v))); else fresh.push(v); });
+  grid.forEach((line, j) => { const r = LD.sheet.find((x) => x.id == trs[r0 + j]?.dataset.sid), v = fill(line); if (r) jobs.push(sb.from("leader_sheet").update(v).eq("id", r.id).then(({ error }) => !fail(error) && Object.assign(r, v))); else if (!shEmpty(v)) fresh.push({ slot, ...v }); });
   await Promise.all(jobs); if (fresh.length) await shAdd(fresh);
   drawSheet(); toast(`📋 ${grid.length}줄 붙였어요`);
 });
@@ -743,10 +751,6 @@ document.addEventListener("click", async (e) => {
   if (b.id === "ldAddSub") return editDlg(null, "sub");
   if (b.dataset.addk) return editDlg(null, b.dataset.addk); // 보드 🔁 서브리더 · ⏳ 대기 리더 + 추가
   if (b.dataset.view) { LD.view = b.dataset.view; try { localStorage.setItem("ld-view", LD.view); } catch {} return LD.render(); }
-  if (b.dataset.shadd !== undefined) { if (await shAdd([{}])) drawSheet([LD.sheet.at(-1).id, "level"]); return; }
-  if (b.dataset.shdel !== undefined) { const tr = b.closest("tr"), r = LD.sheet.find((x) => x.id == tr.dataset.sid); if (!r) return;
-    if ((r.name || r.level || r.phone || r.note) && !confirm(`${r.name || "이 줄"} 을(를) 명단표에서 지울까요?`)) return;
-    const { error } = await sb.from("leader_sheet").delete().eq("id", r.id); if (fail(error)) return; LD.sheet = LD.sheet.filter((x) => x !== r); return drawSheet(); }
   if (b.dataset.page) { LD.page = b.dataset.page; try { localStorage.setItem("ld-page", LD.page); } catch {} return LD.render(); }
   if (b.dataset.dpg) { LD.day = b.dataset.dpg; return LD.render(); } // 요일 페이지 (월수·화목·토일)
   if (b.dataset.vac) { const r = LD.rows.find((x) => x.id === +b.dataset.vac); // 🔴 빈자리 칸에 들어갈 사람 이름 (조교 등) · 비우면 다시 빈자리

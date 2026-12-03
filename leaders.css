@@ -306,20 +306,16 @@ body.is-assist #ldView .ldday .tdc { grid-template-columns: repeat(auto-fill, mi
 @media (max-width: 380px) { #ldView .ldday .cfr { flex: 0 1 100%; flex-wrap: wrap; justify-content: flex-end; margin-left: 0; } } /* 📱 좁은 폰: 체크 버튼 줄이 화면 밖으로 안 나가게 */
 #ldView .sbc .sbed { margin-left: 2px; font-size: 13px; opacity: .55; } #ldView .sbc .sbed:hover { opacity: 1; } /* 보드 서브 칸 ✏️ 고치기·지우기 (은서 #70) */
 /* 📒 명단표 (제안 은서 #72): 엑셀처럼 칸 = 입력칸, 줄마다 바로 저장 */
-#ldView .ldsheet { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 0 10px; overflow: hidden; }
-#ldView .ldsheet table { table-layout: fixed; font-size: 15px; }
-#ldView .ldsheet col.shn { width: 38px; } #ldView .ldsheet col.shlv { width: 110px; } #ldView .ldsheet col.shnm { width: 140px; } #ldView .ldsheet col.shph { width: 160px; } #ldView .ldsheet col.shx { width: 44px; }
-#ldView .ldsheet td { padding: 0; border: 1px solid var(--line); border-width: 1px 0 0 1px; }
-#ldView .ldsheet td.shn { color: var(--sub); font-size: 13px; border-left: 0; }
-#ldView .ldsheet input { width: 100%; box-sizing: border-box; border: 0; border-radius: 0; background: transparent; padding: 9px 10px; font-size: 15px; color: var(--text); }
-#ldView .ldsheet input:focus { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--bg); }
-#ldView .ldsheet tbody tr:hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
-#ldView .ldsheet .shdel { border: 0; background: none; cursor: pointer; opacity: .5; font-size: 15px; padding: 6px; } #ldView .ldsheet .shdel:hover { opacity: 1; }
-#ldView .ldsheet .shfoot { padding: 10px 12px 0; display: flex; gap: 10px; align-items: center; }
-#ldView .ldsheet .shnone { padding: 10px 12px 0; margin: 0; }
+/* 📒 명단표 — 은서님 시트 그대로: 월수·화목·토일 줄마다 오전·오후·저녁 블록 (넓으면 한 줄에 3개, 폰은 1개씩) */
+#ldView .ldsheet .shday { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px 16px; margin-bottom: 16px; }
+#ldView .shblk { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#ldView .shtit { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px; font-size: 15px; } #ldView .shtit .mut { font-size: 13px; }
+#ldView .shblk table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+#ldView .shblk col.shlv { width: 44px; } #ldView .shblk col.shnm { width: 72px; } #ldView .shblk col.shph { width: 116px; } /* 연락처 010-0000-0000 이 안 잘리게, 비고는 남는 폭 */
+#ldView .shblk th { text-align: left; font-weight: 600; font-size: 13px; color: var(--sub); padding: 5px 6px; border-top: 1px solid var(--line); background: var(--bg); }
+#ldView .shblk td { padding: 0; border-top: 1px solid var(--line); } #ldView .shblk th + th, #ldView .shblk td + td { border-left: 1px solid var(--line); }
+#ldView .shblk input { width: 100%; box-sizing: border-box; border: 0; border-radius: 0; background: transparent; padding: 7px 6px; font-size: 14px; color: var(--text); }
+#ldView .shblk input:focus { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--bg); }
+#ldView .shblk tbody tr:hover td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 #ldView .ldhint kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12px; background: var(--bg); }
 #ldView .ldsoon { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: rgba(59, 130, 246, .12); color: #2563eb; font-size: 12px; font-weight: 600; white-space: nowrap; }
-@media (max-width: 600px) {
-  #ldView .ldsheet col.shn { width: 22px; } #ldView .ldsheet col.shlv { width: 40px; } #ldView .ldsheet col.shnm { width: 60px; } #ldView .ldsheet col.shph { width: 114px; } #ldView .ldsheet col.shx { width: 30px; } /* 전번이 안 잘리게 (010-0000-0000) — 비고는 남는 폭, 눌러서 다 보기 */
-  #ldView .ldsheet input { padding: 8px 4px; font-size: 13.5px; } #ldView .ldsheet td.shn { font-size: 11px; } #ldView .ldsheet .shdel { padding: 4px 2px; }
-}
