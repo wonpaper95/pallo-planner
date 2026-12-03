@@ -106,7 +106,23 @@ function below(rows, id) {
 }
 // 🔒 대표만 보는 고정비·변동비 (fin_owner, 대표 12-03) — 줄 = { kind: fixed|var, name, amount, note, sort }
 const OWN_K = { fixed: "고정비", var: "변동비" };
-const ownSum = (rows, kind) => rows.filter((r) => r.kind === kind).reduce((n, r) => n + (toNum(r.amount) ?? 0), 0);
+const ownSum = (rows, kind, amtOf = (r) => r.amount) => rows.filter((r) => r.kind === kind).reduce((n, r) => n + (toNum(amtOf(r)) ?? 0), 0);
+// 🤖 광고비 자동 (대표 12-03): 변동비 이름에 '광고' + 채널 말이 있으면, 금액을 비워 둔 동안 그 달 마케팅 데이터(mkd_daily) 광고비 합계를 씀. 직접 적으면 그 값
+const AD_CH = [["meta_ad", /메타|인스타|페이스북|페북/], ["naver_ad", /네이버/], ["daangn_ad", /당근/], ["google_ad", /구글|유튜브/]];
+const adCh = (name) => { const s = String(name ?? ""); return /광고/.test(s) ? AD_CH.find(([, re]) => re.test(s))?.[0] ?? null : null; };
+// 한 지점·한 달 mkd_daily 행 → { 채널: { sum, days, from, to, miss } }. 하루치는 마케팅 탭과 같게 MKDCORE.totalRows('전체' 행이 있으면 그것만 — 두 번 안 셈)
+// 실패·로그인 필요 행은 안 셈. miss = 1일부터 데이터가 있는 마지막 날까지 중 이 채널이 빠진 날 수
+function adSums(rows) {
+  const ok = (r) => r.status === "ok" || r.status === "partial", out = {};
+  const last = rows.reduce((a, r) => (r.date > a ? r.date : a), ""), want = last ? +last.slice(8, 10) : 0;
+  for (const [ch] of AD_CH) {
+    const rs = globalThis.MKDCORE.totalRows(rows.filter((r) => r.channel === ch)).filter(ok);
+    if (!rs.length) continue;
+    const days = [...new Set(rs.map((r) => r.date))].sort();
+    out[ch] = { sum: Math.round(rs.reduce((n, r) => n + (Number(r.metrics?.spend) || 0), 0)), days: days.length, from: days[0], to: days.at(-1), miss: Math.max(0, want - days.length) };
+  }
+  return out;
+}
 // 새 달을 처음 열 때 가장 최근 달 줄을 복사: 고정비 = 금액·비고째, 변동비 = 항목 이름만 (금액은 그 달에 새로)
 const ownCarry = (prev) => prev.map((r) => r.kind === "fixed" ? { kind: r.kind, name: r.name, amount: r.amount ?? null, note: r.note ?? "", sort: r.sort } : { kind: r.kind, name: r.name, amount: null, note: "", sort: r.sort });
 const NUMH = new Set(["매출", "금액", "근무시간"]);
@@ -132,5 +148,5 @@ function parseTsv(text) {
   return out;
 }
 const normCell = (h, v, month) => (h === "날짜" ? normDate(v, month) : NUMH.has(h) && v !== "" ? toNum(v) ?? v : v);
-window.FNC = { OWN_K, ownSum, ownCarry, isStep, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
+window.FNC = { OWN_K, ownSum, ownCarry, AD_CH, adCh, adSums, isStep, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
 })();
