@@ -1,0 +1,46 @@
+/* 💰 인센티브 탭 (inc.js, 대표만) */
+body:not(.incv) #incView { display: none; }
+#incView { max-width: 1400px; margin: 0 auto; padding: 16px 20px 100px; display: grid; gap: 16px; }
+#incView > * { min-width: 0; }
+#incView h2, #incView h3 { margin: 0; } #incView h3 { font-size: 16px; }
+.inchead { display: grid; gap: 6px; } .inchead p, .incmsg { margin: 0; color: var(--sub); font-size: 14px; }
+.inctabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.inctabs button { font: inherit; font-weight: 700; padding: 7px 18px; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 99px; cursor: pointer; }
+.inctabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.incgrid { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1000px) { .incgrid { grid-template-columns: minmax(0, 1fr); } .incmain { order: -1; } } /* 좁으면 결과 먼저, 설정은 아래 */
+.incside, .incmain, .incsec { display: grid; gap: 14px; min-width: 0; }
+#incView fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 0; padding: 10px 14px 14px; display: grid; gap: 9px; background: var(--panel); min-width: 0; }
+#incView legend { font-weight: 700; padding: 0 4px; }
+.incf { display: grid; grid-template-columns: minmax(0, 1fr) 108px; gap: 8px; align-items: center; font-size: 14px; }
+.incf.stack { grid-template-columns: minmax(0, 1fr); }
+.incf small { display: block; color: var(--sub); font-size: 12px; line-height: 1.35; }
+#incView input, #incView select { font: inherit; font-size: 14px; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; text-align: right; font-variant-numeric: tabular-nums; }
+#incView select { text-align: left; }
+.incu { position: relative; display: block; }
+.incu::after { content: attr(data-u); position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--sub); pointer-events: none; }
+.incu input { padding-right: 26px !important; }
+.inctiers { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; font-size: 13px; color: var(--sub); }
+#incReset { justify-self: start; }
+.incnow { display: grid; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.incin { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; } .incin label { font-weight: 700; } .incin .incu { width: 150px; }
+#incView input[type=range] { flex: 1 1 220px; accent-color: var(--accent); padding: 0; border: 0; background: none; }
+.inctiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; }
+.inctile { background: var(--panel); padding: 10px 12px; display: grid; gap: 2px; border-top: 3px solid var(--line); border-radius: 0 0 10px 10px; }
+.inctile.key { border-top-color: var(--accent); }
+.inctile .k { font-size: 13px; color: var(--sub); }
+.inctile .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.inctile .s { font-size: 12px; color: var(--sub); }
+.incflag { margin: 0; font-size: 14px; font-weight: 700; color: var(--red, #d92d20); }
+.incrange { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: var(--sub); } .incrange .incu { width: 110px; }
+.inctw { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.inctable { border-collapse: collapse; width: 100%; font-size: 14px; }
+.inctable th, .inctable td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inctable th:first-child, .inctable td:first-child { text-align: left; }
+.inctable thead th { font-size: 12.5px; font-weight: 500; color: var(--sub); background: var(--panel); vertical-align: bottom; }
+.inctable tbody tr:last-child td { border-bottom: 0; }
+.inctable td.b { font-weight: 700; } .inctable td.neg { color: var(--red, #d92d20); }
+.inctable tr.cur td { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+/* 폰: 광고비·조교·로얄티·공헌이익·인센 합계 칸은 숨겨 가로 스크롤 없이 (공헌이익은 위 칸에, 비용은 아래 지점 설정에) */
+@media (max-width: 700px) { .inctable :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)) { display: none; } .inctable :is(th, td) { padding: 7px 6px; } }
+.incnote { font-size: 13px; color: var(--sub); display: grid; gap: 4px; margin: 0; } .incnote ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
