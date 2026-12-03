@@ -156,7 +156,3 @@ body:not(.fnv) #fnView { display: none; }
 #fnView .fnotbl td button:hover { opacity: 1; background: var(--hover); }
 @media (max-width: 900px) { #fnView .fnowngrid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { #fnView .fnowncards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* 🤖 광고비 자동 값 = 칸은 비어 있고 자동 합계를 강조색 글자로 */
-#fnView .fnotbl input.auto::placeholder { color: var(--accent); opacity: 1; font-weight: 600; }
-#fnView .fnotbl .fnadinfo { display: block; padding: 0 6px 4px; font-size: 11.5px; line-height: 1.35; color: var(--accent); word-break: keep-all; }
-#fnView .fnotbl .fnadinfo.man { color: var(--sub); }

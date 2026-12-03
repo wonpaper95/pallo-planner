@@ -5,7 +5,7 @@
 (() => {
 const FN = (window.FN = { team: null, month: null, rows: [], cfg: null, access: null, files: new Map(), plan: [], q: "", f: {}, miss: false, diffOnly: false, shell: "" });
 const V = () => document.getElementById("fnView");
-const { OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt, OWN_K, ownSum, ownCarry, AD_CH, adCh, adSums } = FNC;
+const { OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt, OWN_K, ownSum, ownCarry } = FNC;
 const admin = () => myRole === "admin";
 const feePct = () => FN.cfg?.fee_pct ?? 7; // 결제수수료 % (지점 설정, 대표 12-03 5→7)
 const jo = () => myRole === "assistant";
@@ -29,10 +29,10 @@ FN.load = async function () {
   const t = FN.team, m = FN.month;
   await save.catch(() => {}); // 저장 중인 칸이 끝난 뒤에 읽기
   const e0 = edits;
-  const [r, c, a, pl, [ow, ad]] = await Promise.all([
+  const [r, c, a, pl, ow] = await Promise.all([
     sb.from("fin_rows").select(COLS).eq("team_id", t).eq("month", m).is("deleted_at", null).order("sort").order("updated_at"),
     sb.from("fin_config").select("*").eq("team_id", t).maybeSingle(),
-    sb.from("fin_access").select("*").eq("team_id", t).maybeSingle(), plans(t, m), own(t, m).then(async (o) => [o, o ? await adLoad(t, m) : {}])]);
+    sb.from("fin_access").select("*").eq("team_id", t).maybeSingle(), plans(t, m), own(t, m)]);
   if ([r, c, a].some((x) => fail(x.error)) || t !== FN.team || m !== FN.month) return;
   let files = new Map();
   if (admin() && r.data.some((x) => x.files)) {
@@ -40,7 +40,7 @@ FN.load = async function () {
     if (!f.error) for (const x of f.data) files.set(x.row_id, [...(files.get(x.row_id) ?? []), x]);
   }
   if (edits !== e0) return FN.load(); // 읽는 사이 칸을 고쳤으면 이 결과는 옛날 것 — 그대로 그리면 방금 쓰고 Tab 으로 떠난 칸이 빈칸으로 보임 (신고 마야)
-  Object.assign(FN, { rows: r.data, cfg: c.data, access: a.data, files, plan: pl, own: ow, ad });
+  Object.assign(FN, { rows: r.data, cfg: c.data, access: a.data, files, plan: pl, own: ow });
   render();
   listen();
 };
@@ -76,14 +76,6 @@ async function own(t, m) {
   if (out === null) carried.delete(k); // 실패면 다음에 다시
   return out;
 }
-// 🤖 광고비 자동: 그 달 mkd_daily(맥미니가 매일 새벽 쌓는 어제까지 광고비) — 읽기 권한 = 대표 전부·매니저 자기 지점. 못 읽으면 자동 없음
-async function adLoad(t, m) {
-  const { data, error } = await sb.from("mkd_daily").select("team_id,date,channel,unit,metrics,status").eq("team_id", t).in("channel", AD_CH.map((x) => x[0])).gte("date", m + "-01").lt("date", ymAdd(m, 1) + "-01").order("date").limit(5000);
-  return error ? {} : adSums(data);
-}
-// 이 줄의 자동 광고비 (없으면 null). 같은 매체 줄이 둘이면 맨 위 줄만 — 같은 돈 두 번 안 셈
-const adOf = (r) => { const ch = r.kind === "var" ? adCh(r.name) : null; return ch && FN.own?.find((x) => x.kind === "var" && adCh(x.name) === ch) === r ? FN.ad?.[ch] ?? null : null; };
-const ownAmt = (r) => r.amount ?? adOf(r)?.sum ?? null; // 직접 적은 금액이 먼저, 비었으면 자동
 async function ownSave(inp) {
   const r = FN.own?.find((x) => String(x.id) === inp.dataset.oid); if (!r) return;
   const k = inp.dataset.ok, raw = inp.value.trim(), v = k === "amount" ? (raw === "" ? null : toNum(raw)) : raw;
@@ -93,7 +85,7 @@ async function ownSave(inp) {
   const was = r[k]; r[k] = v; if (k === "amount") inp.value = show(v);
   const { error } = await sb.from("fin_owner").update({ [k]: v }).eq("id", r.id);
   if (fail(error)) { r[k] = was; return render(); }
-  if (k === "amount" || (k === "name" && adCh(was) !== adCh(v))) render(); // 합계 다시 · 이름이 바뀌어 광고비 자동이 붙거나 떨어지면 다시
+  if (k === "amount") render(); // 합계 다시
 }
 async function ownAdd(kind) {
   const sort = Math.max(0, ...FN.own.filter((r) => r.kind === kind).map((r) => r.sort)) + 1;
@@ -260,25 +252,21 @@ function summaryHtml() {
   const card = (k, v, cls = "") => `<div class="fncard ${cls}"><small>${k}</small><b>${won(v)}</b></div>`;
   const top = `<section class="fncards">${card("매출 (+)", s.plus)}${card("환불 (−)", s.minus, "neg")}${card("순매출", s.net)}${card("비용 합계", s.cost)}${card(`결제수수료 ${feePct()}%`, s.fee)}${s.book ? card("교재값 (+)", s.book) : ""}${card("수익", s.profit, s.profit < 0 ? "neg" : "pos")}</section>`;
   if (!FN.own) return top;
-  const f = ownSum(FN.own, "fixed", ownAmt), v = ownSum(FN.own, "var", ownAmt), fin = s.profit - f - v; // 🔒 대표만: 위 수익 − 대표 고정비 − 대표 변동비
+  const f = ownSum(FN.own, "fixed"), v = ownSum(FN.own, "var"), fin = s.profit - f - v; // 🔒 대표만: 위 수익 − 대표 고정비 − 대표 변동비
   return top + `<section class="fncards fnowncards">${card("🔒 수익 (위)", s.profit, s.profit < 0 ? "neg" : "")}${card("− 대표 고정비", f)}${card("− 대표 변동비", v)}${card("= 🔒 최종 수익", fin, fin < 0 ? "neg" : "pos")}</section>`;
 }
 // 🔒 대표만 보는 비용 표 (고정비 | 변동비 나란히) — 칸은 data-oid·data-ok (매출·비용 표의 data-id·data-k 와 안 섞이게: 저장·범위 복사·방향키는 그 표들 것)
-const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
-const AD_NOTE = { meta_ad: "메타는 달러를 그날 환율로 바꾼 값", naver_ad: "네이버는 부가세 별도", daangn_ad: "당근 광고", google_ad: "구글 광고" };
 function ownHtml() {
   if (FN.own === undefined) return ""; // 볼 수 없는 사람
   if (!FN.own) return `<section class="fnpanel mut">🔒 대표 비용 표를 못 읽었어요 — 잠시 뒤 다시 열어 주세요</section>`;
   const tbl = (kind) => {
     const rs = FN.own.filter((r) => r.kind === kind);
-    return `<div class="fnown"><div class="fnownh"><b>${OWN_K[kind]}</b><span>${won(ownSum(rs, kind, ownAmt))}</span><small class="mut">${rs.length}개</small><button class="btn ghost" data-act="own-add" data-kind="${kind}">+ 줄</button></div>
+    return `<div class="fnown"><div class="fnownh"><b>${OWN_K[kind]}</b><span>${won(ownSum(rs, kind))}</span><small class="mut">${rs.length}개</small><button class="btn ghost" data-act="own-add" data-kind="${kind}">+ 줄</button></div>
       <table class="fnotbl"><thead><tr><th>항목</th><th>금액</th><th>비고</th><th></th></tr></thead><tbody>
-      ${rs.map((r) => { const ad = adOf(r), auto = ad && r.amount == null;
-        const info = ad && (auto ? `🤖 자동 · 마케팅 데이터 ${md(ad.from)}~${md(ad.to)} (${ad.days}일)${ad.miss ? ` · ⚠️ ${ad.miss}일 빠짐` : ""}` : `✏️ 직접 적은 값 · 자동이면 ${won(ad.sum)} (금액을 지우면 자동)`);
-        return `<tr><td><input data-oid="${r.id}" data-ok="name" value="${esc(r.name)}" placeholder="항목 이름">${info ? `<small class="fnadinfo${auto ? "" : " man"}">${info}</small>` : ""}</td><td><input class="num${auto ? " auto" : ""}" inputmode="numeric" data-oid="${r.id}" data-ok="amount" value="${r.amount == null ? "" : fmtNum(r.amount)}" placeholder="${auto ? fmtNum(ad.sum) : "금액"}" title="${ad ? `비워 두면 마케팅 데이터 광고비 자동 (${AD_NOTE[adCh(r.name)]}) · 직접 적으면 그 값` : ""}"></td><td><input data-oid="${r.id}" data-ok="note" value="${esc(r.note)}"></td><td><button data-act="own-del" data-oid="${r.id}" title="줄 지우기 (이 달만)">🗑</button></td></tr>`; }).join("") || `<tr><td colspan="4" class="mut fnnone">아직 없어요 — 오른쪽 위 + 줄</td></tr>`}
+      ${rs.map((r) => `<tr><td><input data-oid="${r.id}" data-ok="name" value="${esc(r.name)}" placeholder="항목 이름"></td><td><input class="num" inputmode="numeric" data-oid="${r.id}" data-ok="amount" value="${r.amount == null ? "" : fmtNum(r.amount)}" placeholder="금액"></td><td><input data-oid="${r.id}" data-ok="note" value="${esc(r.note)}"></td><td><button data-act="own-del" data-oid="${r.id}" title="줄 지우기 (이 달만)">🗑</button></td></tr>`).join("") || `<tr><td colspan="4" class="mut fnnone">아직 없어요 — 오른쪽 위 + 줄</td></tr>`}
       </tbody></table></div>`;
   };
-  return `<section class="fnpanel fnownp"><div class="fngbar"><h3>🔒 대표만 보는 비용 <small class="mut">매니저·조교 화면, 지점 시트, 본사 재무제표엔 안 나가요 · 다음 달을 처음 열면 고정비는 금액째, 변동비는 항목만 넘어가요 · 🤖 메타·네이버·당근·구글 광고비는 금액을 비워 두면 마케팅 데이터에서 자동으로 채워져요</small></h3></div>
+  return `<section class="fnpanel fnownp"><div class="fngbar"><h3>🔒 대표만 보는 비용 <small class="mut">매니저·조교 화면, 지점 시트, 본사 재무제표엔 안 나가요 · 다음 달을 처음 열면 고정비는 금액째, 변동비는 항목만 넘어가요 · 광고비(메타·네이버·ChatGPT·당근·구글)는 매달 1일 Claude가 지난달 확정값을 적어요 (비고 '월말 확정')</small></h3></div>
     <div class="fnowngrid">${tbl("fixed")}${tbl("var")}</div></section>`;
 }
 // 🔀 시트와 다른 곳: 칸마다 두 값을 보여 주고 정리. 정리 전 합계는 플래너 값
