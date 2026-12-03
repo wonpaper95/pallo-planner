@@ -23,8 +23,8 @@ const safeKey = (name) => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(name || ""); 
 FN.load = async function () {
   if (admin()) { if (!FN.team) { try { FN.team = +localStorage.getItem("fn-team") || null; } catch {} } if (!teams.some((t) => t.id === FN.team)) FN.team = teams.find((t) => t.name === "대구영어점")?.id ?? teams[0]?.id ?? null; }
   else FN.team = previewTeam ?? (await sb.rpc("my_team")).data ?? (await sb.rpc("assistant_team")).data ?? null;
-  window.linkTeam?.("fn", FN.team); // 🔗 주소에 지점 (#fn/ulsan, 대표만)
   if (!FN.month) FN.month = ymNow();
+  window.linkTeam?.("fn", FN.team, FN.month); // 🔗 주소에 지점·달 (#fn/ulsan/2026-11, 대표만)
   if (!FN.team) { FN.shell = ""; V().innerHTML = `<div class="fnbar"><h2>💼 재무</h2></div><div class="fnpanel mut">지점이 정해져야 볼 수 있어요 — 대표님께 말씀해 주세요</div>`; return; }
   const t = FN.team, m = FN.month;
   await save.catch(() => {}); // 저장 중인 칸이 끝난 뒤에 읽기

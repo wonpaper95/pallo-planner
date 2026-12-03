@@ -73,7 +73,7 @@ await run(async () => {
       if (pm) { await insert("fin_owner", prev.filter((r) => r.month === pm).map((r) => ({ team_id: t.id, month, kind: r.kind, name: r.name, amount: r.kind === "fixed" ? r.amount : null, note: r.kind === "fixed" ? r.note : "", sort: r.sort }))); log.push(`${x.name}: ${month} 대표 비용 줄이 없어 ${pm} 것을 먼저 복사`); }
       rows = await select("fin_owner", `team_id=eq.${t.id}&month=eq.${month}&select=id,kind,name,amount,note,sort`, "kind,sort");
     }
-    const src = { meta: `메타 $${x.usd.toLocaleString("en-US")} × 그날 환율`, naver: "네이버 API·부가세 별도", chatgpt: "ChatGPT 광고 관리자", daangn: x.dgMiss.length ? `당근 ${days.length - x.dgMiss.length}/${days.length}일치 (${spans(x.dgMiss)} 못 읽음)` : "당근", google: "구글" };
+    const src = { meta: `메타 $${x.usd.toLocaleString("en-US")} × 그날 환율`, naver: "네이버 API·부가세 별도", chatgpt: "ChatGPT 광고 관리자", daangn: x.dgMiss.length ? `당근 ${days.length - x.dgMiss.length}/${days.length}일 · ${x.dgMiss.length}일 빠짐` : "당근", google: "구글" };
     for (const [ch, label] of CH) {
       const v = vals[ch]; if (v == null) continue;
       const note = `월말 확정 ${md(today)} · ${src[ch]}`, row = rows.find((r) => r.kind === "var" && chOf(r.name) === ch);
