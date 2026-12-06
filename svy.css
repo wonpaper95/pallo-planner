@@ -48,7 +48,8 @@ body:not(.svyv) #svyView { display: none; }
 #svyView .svyedq > label { margin-top: 8px; }
 #svyView .svychk { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; color: var(--text); margin-top: 8px; cursor: pointer; }
 #svyView .svychk input { width: 18px; height: 18px; accent-color: var(--accent); }
-#svyView .svyends { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#svyView .svyends { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; }
+@media (max-width: 600px) { #svyView .svyends { grid-template-columns: 1fr 1fr; } #svyView .svyends > :first-child { grid-column: 1 / -1; } }
 #svyView .svytools, #svyView .svyedfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 #svyView .svyedfoot { position: sticky; bottom: 0; padding: 10px 0; background: var(--bg); }
 @media (max-width: 640px) {

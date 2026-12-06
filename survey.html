@@ -38,6 +38,8 @@ textarea { min-height: 88px; resize: vertical; }
 .scale span { display: block; padding: 12px 0; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; background: #fbfaff; }
 .scale input:checked + span { background: var(--p); color: #fff; border-color: var(--p); }
 .scale input:focus-visible + span { outline: 2px solid var(--p); outline-offset: 2px; }
+.scale.s10 { gap: 4px; }
+.scale.s10 span { padding: 11px 0; font-size: 15px; }
 .ends { display: flex; justify-content: space-between; color: var(--sub); font-size: 13px; margin-top: 6px; }
 button.send { width: 100%; padding: 15px; font: inherit; font-weight: 700; font-size: 17px; color: #fff; background: var(--p); border: 0; border-radius: 12px; cursor: pointer; }
 button.send:disabled { opacity: .6; }
@@ -65,7 +67,7 @@ const field = (q) => {
   const n = `q_${q.id}`;
   if (q.type === "short") return `<input type="text" name="${n}" maxlength="${q.id === "_name" ? 40 : 300}" placeholder="내 답변" autocomplete="${q.id === "_name" ? "name" : "off"}">`;
   if (q.type === "long") return `<textarea name="${n}" maxlength="3000" placeholder="내 답변"></textarea>`;
-  if (q.type === "scale") return `<div class="scale">${[1, 2, 3, 4, 5].map((v) => `<label><input type="radio" name="${n}" value="${v}"><span>${v}</span></label>`).join("")}</div>${q.low || q.high ? `<div class="ends"><span>${esc(q.low)}</span><span>${esc(q.high)}</span></div>` : ""}`;
+  if (q.type === "scale") return `<div class="scale${q.max === 10 ? " s10" : ""}">${Array.from({ length: q.max === 10 ? 10 : 5 }, (_, i) => i + 1).map((v) => `<label><input type="radio" name="${n}" value="${v}"><span>${v}</span></label>`).join("")}</div>${q.low || q.high ? `<div class="ends"><span>${esc(q.low)}</span><span>${esc(q.high)}</span></div>` : ""}`;
   const kind = q.type === "many" ? "checkbox" : "radio";
   return (q.options ?? []).map((o) => `<label class="opt"><input type="${kind}" name="${n}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join("")
     + (q.other ? `<label class="opt"><input type="${kind}" name="${n}" value="__other"><span style="flex:1">기타:<input type="text" class="other" name="${n}_other" maxlength="300" placeholder="직접 적기"></span></label>` : "");

@@ -5,7 +5,8 @@ const SVY = (window.SVY = { team: undefined, sub: "list", month: "", q: "", open
 const V = () => document.getElementById("svyView");
 const ID = "first_day";
 const admin = () => isBoss && !previewTeam && !previewUser;
-const TYPES = { short: "단답", long: "장문", one: "하나 고르기", many: "여러 개 고르기", scale: "1~5 점수" };
+const TYPES = { short: "단답", long: "장문", one: "하나 고르기", many: "여러 개 고르기", scale: "점수 (1~5·1~10)" };
+const top = (q) => (q.max === 10 ? 10 : 5); // 점수 문항 최고점
 const kst = (t) => new Date(new Date(t).getTime() + 9 * 3600e3).toISOString(); // 화면은 한국 시간
 const dayOf = (t) => { const s = kst(t); return `${+s.slice(5, 7)}/${+s.slice(8, 10)}`; };
 const isNew = (t) => Date.now() - new Date(t) < 3 * 86400e3;
@@ -54,7 +55,7 @@ function drawList() {
   B.innerHTML = `<input type="search" id="svyQ" class="svysearch" placeholder="이름으로 찾기" value="${esc(SVY.q)}">
     ${rows.length ? `<div class="card svylist">${rows.map((r) => {
       const on = SVY.open === r.id, n = nps && get(r, nps.id), lv = lvl && ansText(get(r, lvl.id)).match(/^\d/)?.[0];
-      return `<div class="svyrow${on ? " on" : ""}" data-id="${r.id}"><button class="svyhead" aria-expanded="${on}"><span class="svyday">${dayOf(r.created_at)}</span><b>${esc(r.name)}</b>${isNew(r.created_at) ? `<span class="svynew">새 응답</span>` : ""}${!SVY.team ? `<span class="mut">${esc(teamName(r.team_id))}</span>` : ""}<span class="svyspace"></span>${n ? `<span class="svychip" title="추천 점수">추천 ${n}/5</span>` : ""}${lv ? `<span class="svychip" title="난이도 답">난이도 ${lv}번</span>` : ""}</button>
+      return `<div class="svyrow${on ? " on" : ""}" data-id="${r.id}"><button class="svyhead" aria-expanded="${on}"><span class="svyday">${dayOf(r.created_at)}</span><b>${esc(r.name)}</b>${isNew(r.created_at) ? `<span class="svynew">새 응답</span>` : ""}${!SVY.team ? `<span class="mut">${esc(teamName(r.team_id))}</span>` : ""}<span class="svyspace"></span>${n ? `<span class="svychip" title="추천 점수">추천 ${n}/${top(nps)}</span>` : ""}${lv ? `<span class="svychip" title="난이도 답">난이도 ${lv}번</span>` : ""}</button>
         ${on ? `<div class="svydetail">${r.answers.map((x) => `<div class="svyqa"><div class="mut">${esc(x.q)}</div><div>${esc(ansText(x.a)) || '<span class="mut">(답 없음)</span>'}</div></div>`).join("")}
           <p class="mut svymeta">${esc(kst(r.created_at).slice(0, 16).replace("T", " "))} 제출${r.src === "google" ? " · 구글 폼에서 옮겨 옴" : ""}</p>${admin() ? `<button class="btn ghost svydel">🗑 이 응답 지우기</button>` : ""}</div>` : ""}</div>`;
     }).join("")}</div>` : `<div class="card mut">${q ? "찾는 이름이 없어요." : "아직 응답이 없어요. 위 링크를 멤버에게 보내 보세요."}</div>`}`;
@@ -83,8 +84,8 @@ function drawStats() {
       body = [...cnt].map(([o, n]) => `<div class="svybarrow"><span class="svylabel">${esc(o)}</span><span class="svytrack"><i style="width:${(n / max) * 100}%"></i></span><span class="svynum">${n}명 · ${Math.round((n / got.length) * 100) || 0}%</span></div>`).join("")
         + (others.length ? `<details class="svytexts"><summary>기타 답 ${others.length}개 보기</summary>${others.map(({ r, v }) => `<p><b>${esc(r.name)}</b> ${esc(v)}</p>`).join("")}</details>` : "");
     } else if (q.type === "scale") {
-      const nums = got.map((x) => +x.a).filter((n) => n >= 1 && n <= 5), avg = nums.reduce((s, n) => s + n, 0) / (nums.length || 1), max = Math.max(1, ...[1, 2, 3, 4, 5].map((v) => nums.filter((n) => n === v).length));
-      body = `<p class="svyavg">평균 <b>${avg.toFixed(1)}</b> / 5 <span class="mut">(${nums.length}명)</span></p>` + [5, 4, 3, 2, 1].map((v) => { const n = nums.filter((x) => x === v).length; return `<div class="svybarrow"><span class="svylabel">${v}점</span><span class="svytrack"><i style="width:${(n / max) * 100}%"></i></span><span class="svynum">${n}명</span></div>`; }).join("");
+      const mx = top(q), vals = Array.from({ length: mx }, (_, i) => mx - i), nums = got.map((x) => +x.a).filter((n) => n >= 1 && n <= mx), avg = nums.reduce((s, n) => s + n, 0) / (nums.length || 1), max = Math.max(1, ...vals.map((v) => nums.filter((n) => n === v).length));
+      body = `<p class="svyavg">평균 <b>${avg.toFixed(1)}</b> / ${mx} <span class="mut">(${nums.length}명)</span></p>` + vals.map((v) => { const n = nums.filter((x) => x === v).length; return `<div class="svybarrow"><span class="svylabel">${v}점</span><span class="svytrack"><i style="width:${(n / max) * 100}%"></i></span><span class="svynum">${n}명</span></div>`; }).join("");
     } else {
       body = got.length ? `<details class="svytexts" ${got.length <= 5 ? "open" : ""}><summary>답 ${got.length}개 보기</summary>${got.map(({ r, a }) => `<p><b>${esc(r.name)}</b> <span class="mut">${dayOf(r.created_at)}</span><br>${esc(ansText(a))}</p>`).join("")}</details>` : "";
     }
@@ -101,7 +102,7 @@ function drawEdit() {
     ${f.questions.map((q, i) => `<section class="card svyedq" data-i="${i}">
       <div class="svyedtop"><b>${i + 1}</b><textarea class="svyqt" maxlength="200" rows="2" placeholder="질문">${esc(q.title)}</textarea><select class="svyty">${Object.entries(TYPES).map(([k, l]) => `<option value="${k}" ${q.type === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       ${q.type === "one" || q.type === "many" ? `<label>선택지 <span class="mut">한 줄에 하나</span><textarea class="svyop" rows="${Math.max(3, (q.options ?? []).length + 1)}">${esc((q.options ?? []).join("\n"))}</textarea></label><label class="svychk"><input type="checkbox" class="svyot" ${q.other ? "checked" : ""}> '기타: 직접 적기' 넣기</label>` : ""}
-      ${q.type === "scale" ? `<div class="svyends"><label>1점 쪽 글<input class="svylo" maxlength="30" value="${esc(q.low ?? "")}"></label><label>5점 쪽 글<input class="svyhi" maxlength="30" value="${esc(q.high ?? "")}"></label></div>` : ""}
+      ${q.type === "scale" ? `<div class="svyends"><label>점수 범위<select class="svymx"><option value="5" ${top(q) === 5 ? "selected" : ""}>1~5</option><option value="10" ${top(q) === 10 ? "selected" : ""}>1~10</option></select></label><label>1점 쪽 글<input class="svylo" maxlength="30" value="${esc(q.low ?? "")}"></label><label>${top(q)}점 쪽 글<input class="svyhi" maxlength="30" value="${esc(q.high ?? "")}"></label></div>` : ""}
       <div class="svytools"><label class="svychk"><input type="checkbox" class="svyrq" ${q.required ? "checked" : ""}> 필수</label><span class="svyspace"></span>
         <button class="btn ghost svyup" ${i === 0 ? "disabled" : ""}>↑</button><button class="btn ghost svydn" ${i === f.questions.length - 1 ? "disabled" : ""}>↓</button><button class="btn ghost svyrm">🗑 문항 빼기</button></div></section>`).join("")}
     <div class="svyedfoot"><button class="btn ghost" id="svyAdd">+ 문항 추가</button><span class="svyspace"></span><button class="btn ghost" id="svyUndo">고친 것 취소</button><button class="btn" id="svySave">저장 (멤버 화면에 바로 반영)</button></div>`;
@@ -116,6 +117,7 @@ function drawEdit() {
     on(".svyrq", "change", (e) => (q.required = e.target.checked));
     on(".svylo", "input", (e) => (q.low = e.target.value));
     on(".svyhi", "input", (e) => (q.high = e.target.value));
+    on(".svymx", "change", (e) => { q.max = +e.target.value; drawEdit(); });
     const move = (d) => { const i = +sec.dataset.i; f.questions.splice(i + d, 0, f.questions.splice(i, 1)[0]); drawEdit(); };
     on(".svyup", "click", () => move(-1)); on(".svydn", "click", () => move(1));
     on(".svyrm", "click", () => { if (confirm(`'${q.title || "이 문항"}'을 뺄까요? 이미 받은 답은 남아요.`)) { f.questions.splice(+sec.dataset.i, 1); drawEdit(); } });
@@ -126,8 +128,8 @@ function drawEdit() {
     if (!f.title.trim()) return toast("설문 제목을 적어 주세요");
     const bad = f.questions.findIndex((q) => !q.title.trim() || ((q.type === "one" || q.type === "many") && !q.options?.length));
     if (bad >= 0) return toast(`${bad + 1}번 문항: 질문${f.questions[bad].title.trim() ? "의 선택지" : ""}를 적어 주세요`);
-    const questions = f.questions.map(({ id, type, title, required, options, other, low, high }) => ({ id, type, title: title.trim(), required: !!required,
-      ...(type === "one" || type === "many" ? { options, other: !!other } : {}), ...(type === "scale" ? { low: low ?? "", high: high ?? "" } : {}) }));
+    const questions = f.questions.map(({ id, type, title, required, options, other, low, high, max }) => ({ id, type, title: title.trim(), required: !!required,
+      ...(type === "one" || type === "many" ? { options, other: !!other } : {}), ...(type === "scale" ? { low: low ?? "", high: high ?? "", ...(max === 10 ? { max } : {}) } : {}) }));
     const { data, error } = await sb.from("surveys").update({ title: f.title.trim(), intro: f.intro, questions }).eq("id", ID).select().maybeSingle();
     if (fail(error)) return;
     if (!data) return toast("저장하지 못했어요 — 대표님 계정에서만 고칠 수 있어요");
