@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>팔로 플래너</title>
 <meta name="robots" content="noindex">
-<meta name="app-version" content="202612032043">
+<meta name="app-version" content="202612061202">
 <meta name="theme-color" content="#0b0a14" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f3f1f9" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="theme.js?v=202612032043"></script>
+<script src="theme.js?v=202612061202"></script>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -296,7 +296,7 @@ body.off-drag .grip, body.off-star .star { visibility: hidden; overflow: hidden;
 header #fbBtn { background: #f04438; border-color: #f04438; color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgba(240, 68, 56, .35); } /* 🐞 신고·제안 눈에 띄게 */
 header #fbBtn:hover { background: #d92d20; }
 /* 월간 보기 (애플 캘린더 모양) */
-body.mv .layout, body.tv .layout, body.bv .layout, body.sv .layout, body.blv .layout, body.mkv .layout, body.psv .layout, body.lkv .layout, body.ctv .layout, body.qav .layout, body.idv .layout, body.dtv .layout, body.bnv .layout, body.ldv .layout, body.smv .layout, body.eduv .layout, body.rpv .layout, body.jgv .layout, body.jcv .layout, body.mcv .layout, body.tkv .layout, body.wrv .layout, body.fnv .layout, body.gxv .layout, body.atv .layout, body.mtv .layout, body.lev .layout, body.incv .layout { display: none; }
+body.mv .layout, body.tv .layout, body.bv .layout, body.sv .layout, body.blv .layout, body.mkv .layout, body.psv .layout, body.lkv .layout, body.ctv .layout, body.qav .layout, body.idv .layout, body.dtv .layout, body.bnv .layout, body.ldv .layout, body.smv .layout, body.eduv .layout, body.rpv .layout, body.jgv .layout, body.jcv .layout, body.mcv .layout, body.tkv .layout, body.wrv .layout, body.fnv .layout, body.gxv .layout, body.atv .layout, body.mtv .layout, body.lev .layout, body.incv .layout, body.svyv .layout { display: none; }
 body:not(.bv) #boardView { display: none; }
 /* 📌 매니저체크리스트 탭 (주간 탭 고정업무 상자를 옮김, 11-11) + 주간 탭 한 줄 */
 body:not(.mcv) #mcView { display: none; } #mcView { max-width: 1080px; margin: 0 auto; padding: 16px 20px 100px; }
@@ -489,7 +489,7 @@ body:not(.tv) #teamView { display: none; }
 }
 /* 주간 화면 SUN 밑 달력: 같은 월 달력을 조금 작게 */
 #somedayView { display: none; max-width: 1200px; margin: 0 auto; padding: 0 24px 100px; } /* 🌱 주간·월간 맨 아래만 */
-body:not(.tv):not(.bv):not(.sv):not(.blv):not(.mkv):not(.psv):not(.lkv):not(.ctv):not(.qav):not(.idv):not(.dtv):not(.bnv):not(.ldv):not(.smv):not(.eduv):not(.rpv):not(.jgv):not(.jcv):not(.mcv):not(.tkv):not(.wrv):not(.fnv):not(.gxv):not(.atv):not(.mtv):not(.lev):not(.incv) #somedayView { display: block; }
+body:not(.tv):not(.bv):not(.sv):not(.blv):not(.mkv):not(.psv):not(.lkv):not(.ctv):not(.qav):not(.idv):not(.dtv):not(.bnv):not(.ldv):not(.smv):not(.eduv):not(.rpv):not(.jgv):not(.jcv):not(.mcv):not(.tkv):not(.wrv):not(.fnv):not(.gxv):not(.atv):not(.mtv):not(.lev):not(.incv):not(.svyv) #somedayView { display: block; }
 body:not(.mv) #somedayView { margin-top: -90px; padding-left: 284px; } /* 주간: main 아래 여백(120px) 안으로 당겨 붙이고, 왼쪽 주차 목록(260px) 피해서 main 칸 밑에 */
 @media (max-width: 860px) { body:not(.mv) #somedayView { padding-left: 20px; } }
 /* 🌱 언젠가 할 일 자리: PC(넓은 화면) = 주간·월간 오른쪽 칸(스크롤해도 따라옴), 폰 = 맨 위 */
@@ -588,32 +588,33 @@ dialog .ttl { font-size: 17px; font-weight: 600; }
 }
 @media (min-width: 861px) { #weeksBtn { display: none; } }
 </style>
-<link rel="stylesheet" href="blog.css?v=202612032043">
-<link rel="stylesheet" href="photo.css?v=202612032043">
-<link rel="stylesheet" href="post.css?v=202612032043">
-<link rel="stylesheet" href="marketing.css?v=202612032043">
-<link rel="stylesheet" href="contacts.css?v=202612032043">
-<link rel="stylesheet" href="leaders.css?v=202612032043">
-<link rel="stylesheet" href="links.css?v=202612032043">
-<link rel="stylesheet" href="mt.css?v=202612032043">
-<link rel="stylesheet" href="le.css?v=202612032043">
-<link rel="stylesheet" href="reports.css?v=202612032043">
-<link rel="stylesheet" href="edu.css?v=202612032043">
-<link rel="stylesheet" href="idea.css?v=202612032043">
-<link rel="stylesheet" href="duty.css?v=202612032043">
-<link rel="stylesheet" href="brain.css?v=202612032043">
-<link rel="stylesheet" href="inc.css?v=202612032043">
-<link rel="stylesheet" href="qna.css?v=202612032043">
-<link rel="stylesheet" href="jo-guide.css?v=202612032043">
-<link rel="stylesheet" href="jc.css?v=202612032043">
-<link rel="stylesheet" href="talkbot.css?v=202612032043">
-<link rel="stylesheet" href="work.css?v=202612032043">
-<link rel="stylesheet" href="fin.css?v=202612032043">
-<link rel="stylesheet" href="gx.css?v=202612032043">
-<link rel="stylesheet" href="att.css?v=202612032043">
-<link rel="stylesheet" href="glass.css?v=202612032043">
-<link rel="stylesheet" href="sidebar.css?v=202612032043">
-<link rel="stylesheet" href="skins.css?v=202612032043">
+<link rel="stylesheet" href="blog.css?v=202612061202">
+<link rel="stylesheet" href="photo.css?v=202612061202">
+<link rel="stylesheet" href="post.css?v=202612061202">
+<link rel="stylesheet" href="marketing.css?v=202612061202">
+<link rel="stylesheet" href="contacts.css?v=202612061202">
+<link rel="stylesheet" href="leaders.css?v=202612061202">
+<link rel="stylesheet" href="links.css?v=202612061202">
+<link rel="stylesheet" href="mt.css?v=202612061202">
+<link rel="stylesheet" href="le.css?v=202612061202">
+<link rel="stylesheet" href="reports.css?v=202612061202">
+<link rel="stylesheet" href="edu.css?v=202612061202">
+<link rel="stylesheet" href="idea.css?v=202612061202">
+<link rel="stylesheet" href="duty.css?v=202612061202">
+<link rel="stylesheet" href="brain.css?v=202612061202">
+<link rel="stylesheet" href="inc.css?v=202612061202">
+<link rel="stylesheet" href="svy.css?v=202612061202">
+<link rel="stylesheet" href="qna.css?v=202612061202">
+<link rel="stylesheet" href="jo-guide.css?v=202612061202">
+<link rel="stylesheet" href="jc.css?v=202612061202">
+<link rel="stylesheet" href="talkbot.css?v=202612061202">
+<link rel="stylesheet" href="work.css?v=202612061202">
+<link rel="stylesheet" href="fin.css?v=202612061202">
+<link rel="stylesheet" href="gx.css?v=202612061202">
+<link rel="stylesheet" href="att.css?v=202612061202">
+<link rel="stylesheet" href="glass.css?v=202612061202">
+<link rel="stylesheet" href="sidebar.css?v=202612061202">
+<link rel="stylesheet" href="skins.css?v=202612061202">
 </head>
 <body>
 
@@ -653,7 +654,7 @@ dialog .ttl { font-size: 17px; font-weight: 600; }
     <button id="prefBtn" class="btn ghost" title="보기 설정" aria-label="보기 설정">⚙️</button>
     <button id="outBtn" class="btn ghost">로그아웃</button>
   </header>
-  <nav class="seg"><div><button data-v="week">주간(할일들 까먹지마요)</button><button data-v="month">월간</button><button data-v="team">팀</button><button data-v="mt">회의록</button><button data-v="sales">매출</button><button data-v="fn">재무</button><button data-v="inc" class="adminonly">💰 인센티브</button><button data-v="blog">블로그</button><button data-v="mk">마케팅</button><button data-v="post">게시물</button><button data-v="qna">Q&amp;A<span id="qaBadge" class="qabadge hidden"></span></button><button data-v="idea">💡 아이디어 창구</button><button data-v="brain" class="adminonly hidden">🧠 뇌</button><button data-v="duty" class="hidden">🌳 업무분장</button><button data-v="links">바로가기</button><button data-v="ct">연락처</button><button data-v="at">출석 스캔</button><button data-v="le" class="jpcnonly">연동 오류</button><button data-v="gx">외국인</button><button data-v="ld">리더 현황</button><button data-v="edu">인턴교육</button><button data-v="jg">조교교육 및 가이드북</button><button data-v="mc">매니저체크리스트</button><button data-v="jc">조교체크리스트</button><button data-v="wr">조교 근무기록</button><button data-v="rp">리포트<span id="rpBadge" class="qabadge hidden" title="오늘 쓸 리포트"></span></button><button data-v="sim">시뮬레이터</button><button data-v="board" class="adminonly">현황</button><button data-v="tk" class="adminonly">톡톡·인스타 봇</button></div></nav>
+  <nav class="seg"><div><button data-v="week">주간(할일들 까먹지마요)</button><button data-v="month">월간</button><button data-v="team">팀</button><button data-v="mt">회의록</button><button data-v="sales">매출</button><button data-v="fn">재무</button><button data-v="inc" class="adminonly">💰 인센티브</button><button data-v="blog">블로그</button><button data-v="mk">마케팅</button><button data-v="post">게시물</button><button data-v="qna">Q&amp;A<span id="qaBadge" class="qabadge hidden"></span></button><button data-v="idea">💡 아이디어 창구</button><button data-v="brain" class="adminonly hidden">🧠 뇌</button><button data-v="duty" class="hidden">🌳 업무분장</button><button data-v="links">바로가기</button><button data-v="ct">연락처</button><button data-v="at">출석 스캔</button><button data-v="le" class="jpcnonly">연동 오류</button><button data-v="gx">외국인</button><button data-v="ld">리더 현황</button><button data-v="svy">📝 멤버 설문</button><button data-v="edu">인턴교육</button><button data-v="jg">조교교육 및 가이드북</button><button data-v="mc">매니저체크리스트</button><button data-v="jc">조교체크리스트</button><button data-v="wr">조교 근무기록</button><button data-v="rp">리포트<span id="rpBadge" class="qabadge hidden" title="오늘 쓸 리포트"></span></button><button data-v="sim">시뮬레이터</button><button data-v="board" class="adminonly">현황</button><button data-v="tk" class="adminonly">톡톡·인스타 봇</button></div></nav>
   <div id="updBar" class="hidden"></div><!-- 📣 업데이트 소식 (새 것만, 확인하면 사라짐) -->
   <div class="wm"><!-- 주간·월간 + 🌱 언젠가 할 일 (PC 오른쪽 칸 · 폰 맨 위) -->
   <div class="layout">
@@ -712,6 +713,7 @@ dialog .ttl { font-size: 17px; font-weight: 600; }
   <section id="qaView"></section>
   <section id="ideaView"></section>
   <section id="brainView"></section>
+  <section id="svyView"></section><!-- 📝 멤버 설문 (svy.js) -->
   <section id="incView"></section><!-- 💰 인센티브 (대표만, inc.js) -->
   <section id="dutyView"></section>
   <section id="ctView"></section>
@@ -807,9 +809,9 @@ dialog .ttl { font-size: 17px; font-weight: 600; }
 <div id="toast" class="hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612032043"></script>
-<script src="week.js?v=202612032043"></script>
-<script src="pick.js?v=202612032043"></script>
+<script src="config.js?v=202612061202"></script>
+<script src="week.js?v=202612061202"></script>
+<script src="pick.js?v=202612061202"></script>
 <script>
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
 { // 👀 매니저 화면 보기 중엔 그 사람 것을 못 바꾸게: tasks 쓰기·쓰기 rpc 를 앞에서 끊는다
@@ -990,6 +992,7 @@ async function boot() {
   window.QA?.badge(); // 💬 대표: 확인할 것 개수
   if (view === "ct") window.CT?.load();
   if (view === "ld") window.LD?.load(); // 리더 현황 탭에서 새로고침했을 때
+  if (view === "svy") window.SVY?.load(); // 📝 멤버 설문
   if (view === "sim") window.TB?.loadMine(); // 🧠 시뮬레이터 탭
   if (view === "edu") window.EDU?.load(); // 📚 교육 탭에서 새로고침했을 때
   if (view === "jg") window.JGUIDE?.mount($("#jgView"));
@@ -1823,7 +1826,7 @@ if (!document.querySelector(`.seg [data-v="${view}"]`)) view = "week"; // 없앤
 const JO_VIEWS = ["ld", "blog", "post", "jg", "jc", "wr", "fn", "gx", "at", "le"]; // 🧑‍🎓 조교가 볼 수 있는 탭 (le 는 일중 조교만, is-jpcn)
 function setView(v) {
   if (document.body.classList.contains("is-assist") && !JO_VIEWS.includes(v)) v = "ld";
-  view = v; document.body.classList.toggle("mv", v === "month"); document.body.classList.toggle("tv", v === "team"); document.body.classList.toggle("bv", v === "board"); document.body.classList.toggle("sv", v === "sales"); document.body.classList.toggle("blv", v === "blog"); document.body.classList.toggle("mkv", v === "mk"); document.body.classList.toggle("psv", v === "post"); document.body.classList.toggle("lkv", v === "links"); document.body.classList.toggle("qav", v === "qna"); document.body.classList.toggle("idv", v === "idea"); document.body.classList.toggle("dtv", v === "duty"); document.body.classList.toggle("bnv", v === "brain"); document.body.classList.toggle("ctv", v === "ct"); document.body.classList.toggle("ldv", v === "ld"); document.body.classList.toggle("eduv", v === "edu"); document.body.classList.toggle("smv", v === "sim"); document.body.classList.toggle("rpv", v === "rp"); document.body.classList.toggle("jgv", v === "jg"); document.body.classList.toggle("jcv", v === "jc"); document.body.classList.toggle("mcv", v === "mc"); document.body.classList.toggle("tkv", v === "tk"); document.body.classList.toggle("wrv", v === "wr"); document.body.classList.toggle("fnv", v === "fn"); document.body.classList.toggle("gxv", v === "gx"); document.body.classList.toggle("atv", v === "at"); document.body.classList.toggle("mtv", v === "mt"); document.body.classList.toggle("lev", v === "le"); document.body.classList.toggle("incv", v === "inc");
+  view = v; document.body.classList.toggle("mv", v === "month"); document.body.classList.toggle("tv", v === "team"); document.body.classList.toggle("bv", v === "board"); document.body.classList.toggle("sv", v === "sales"); document.body.classList.toggle("blv", v === "blog"); document.body.classList.toggle("mkv", v === "mk"); document.body.classList.toggle("psv", v === "post"); document.body.classList.toggle("lkv", v === "links"); document.body.classList.toggle("qav", v === "qna"); document.body.classList.toggle("idv", v === "idea"); document.body.classList.toggle("dtv", v === "duty"); document.body.classList.toggle("bnv", v === "brain"); document.body.classList.toggle("ctv", v === "ct"); document.body.classList.toggle("ldv", v === "ld"); document.body.classList.toggle("eduv", v === "edu"); document.body.classList.toggle("smv", v === "sim"); document.body.classList.toggle("rpv", v === "rp"); document.body.classList.toggle("jgv", v === "jg"); document.body.classList.toggle("jcv", v === "jc"); document.body.classList.toggle("mcv", v === "mc"); document.body.classList.toggle("tkv", v === "tk"); document.body.classList.toggle("wrv", v === "wr"); document.body.classList.toggle("fnv", v === "fn"); document.body.classList.toggle("gxv", v === "gx"); document.body.classList.toggle("atv", v === "at"); document.body.classList.toggle("mtv", v === "mt"); document.body.classList.toggle("lev", v === "le"); document.body.classList.toggle("incv", v === "inc"); document.body.classList.toggle("svyv", v === "svy");
   if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/") && !location.hash.includes("=")) history.replaceState(null, "", location.pathname + location.search + "#" + v); // 🔖 주소에 탭 이름 → 탭마다 북마크 따로
   document.title = tabTitle(v); // 북마크 이름도 탭마다 다르게 (지점은 탭이 지점을 정한 뒤 linkTeam 이 붙임 — 그래서 탭 불러오기 전에)
   if (v === "team" && me) loadTeam();
@@ -1842,6 +1845,7 @@ function setView(v) {
   if (v === "inc" && me && window.INC) INC.load(); // 💰 인센티브 (대표만)
   if (v === "ct" && me && window.CT) CT.load();
   if (v === "ld" && me && window.LD) LD.load();
+  if (v === "svy" && me && window.SVY) SVY.load();
   if (v === "edu" && me && window.EDU) EDU.load();
   if (v === "rp" && me && window.RP) RP.load();
   if (v === "sim" && me && window.TB) TB.loadMine();
@@ -1861,7 +1865,7 @@ function setView(v) {
 const tabTitle = (v, team) => { const tb = document.querySelector(`.seg [data-v="${v}"]`); return "팔로 플래너" + (tb ? " · " + tb.firstChild.textContent.trim() : "") + (team ? " · " + team : ""); };
 // 🔗 탭+지점 주소 (대표 12-01): 대표가 탭에서 지점을 바꾸면 주소가 #fn/ulsan 처럼 바뀌고, 그 주소로 열면 그 탭·그 지점. 매니저·조교는 늘 우리 지점이라 #fn 그대로
 const SLUG = { "구미점": "gumi", "대구영어점": "dongseongro", "울산점": "ulsan", "대구일중점": "ilchung" }; // 새 지점은 여기 한 줄 (없으면 지점 번호)
-const TEAM_TABS = { fn: ["FN", "fn-team"], ld: ["LD", "ld-team"], wr: ["WR", "wr-team"], jc: ["JC", "jc-team"], at: ["AT", "at-team"], blog: ["BL", "blog-team"], post: ["PS", "post-team"], sales: ["SL", "sales-team"], mk: ["MK", "mk-team"], links: ["LK", "lk-team"], mc: [null, "mc-team"] };
+const TEAM_TABS = { fn: ["FN", "fn-team"], ld: ["LD", "ld-team"], wr: ["WR", "wr-team"], jc: ["JC", "jc-team"], at: ["AT", "at-team"], blog: ["BL", "blog-team"], post: ["PS", "post-team"], sales: ["SL", "sales-team"], mk: ["MK", "mk-team"], links: ["LK", "lk-team"], mc: [null, "mc-team"], svy: ["SVY", "svy-team"] };
 const slugOf = (t) => SLUG[t.name] ?? String(t.id);
 function linkTeam(v, id, ym) { // 탭이 지점(·달)을 정할 때마다 (처음 열 때·지점·달 바꿀 때) 부름. 매니저·조교·미리보기는 지점 없이 #fn. ym = 달이 있는 탭(재무)만 → #fn/ulsan/2026-11 (대표 12-03 "11월·12월 링크도 제각각")
   if (view !== v || location.hash.includes("=")) return;
@@ -2501,50 +2505,51 @@ addEventListener("focus", vcheck); addEventListener("pageshow", vcheck); addEven
 sb.auth.onAuthStateChange((ev) => ev === "SIGNED_OUT" && location.replace(location.pathname)); // ?jo= 빼고 — 조교 기기는 boot 가 기억한 jo-token 으로 다시 들어감
 document.addEventListener("DOMContentLoaded", boot); // 아래 <script src> 가 다 돈 뒤 — 바로 부르면 데이터가 스크립트보다 빨리 온 첫 로드에 없는 전역(REF 등)을 씀 (뒤 스크립트들은 로드 시점에 me·myRole 안 씀)
 </script>
-<script src="sales.js?v=202612032043"></script>
-<script src="month-goal.js?v=202612032043"></script>
-<script src="sales-all.js?v=202612032043"></script>
-<script src="photo.js?v=202612032043"></script>
-<script src="blog.js?v=202612032043"></script>
-<script src="mk-core.js?v=202612032043"></script>
-<script src="mkc-core.js?v=202612032043"></script>
-<script src="mka-core.js?v=202612032043"></script>
-<script src="mkd-core.js?v=202612032043"></script>
-<script src="marketing.js?v=202612032043"></script>
-<script src="sns-core.js?v=202612032043"></script>
-<script src="post.js?v=202612032043"></script>
-<script src="someday.js?v=202612032043"></script>
-<script src="contacts.js?v=202612032043"></script>
-<script src="refs.js?v=202612032043"></script>
-<script src="sim-merge.js?v=202612032043"></script>
-<script src="simtb.js?v=202612032043"></script>
-<script src="leaders-core.js?v=202612032043"></script>
-<script src="leaders.js?v=202612032043"></script>
-<script src="links.js?v=202612032043"></script>
-<script src="mt.js?v=202612032043"></script>
-<script src="le.js?v=202612032043"></script>
-<script src="edu-data.js?v=202612032043"></script>
-<script src="edu.js?v=202612032043"></script>
-<script src="reports.js?v=202612032043"></script>
-<script src="jo-guide-hire.js?v=202612032043"></script>
-<script src="jo-guide.js?v=202612032043"></script>
-<script src="jc.js?v=202612032043"></script>
-<script src="talkbot.js?v=202612032043"></script>
-<script src="work-core.js?v=202612032043"></script>
-<script src="work.js?v=202612032043"></script>
-<script src="fin-core.js?v=202612032043"></script>
-<script src="fin.js?v=202612032043"></script>
-<script src="gx-core.js?v=202612032043"></script>
-<script src="gx.js?v=202612032043"></script>
-<script src="att.js?v=202612032043"></script>
-<script src="idea.js?v=202612032043"></script>
-<script src="duty-seed.js?v=202612032043"></script>
-<script src="duty.js?v=202612032043"></script>
-<script src="brain-tree3d.js?v=202612032043"></script>
-<script src="brain.js?v=202612032043"></script>
-<script src="inc-core.js?v=202612032043"></script>
-<script src="inc.js?v=202612032043"></script>
-<script src="qna.js?v=202612032043"></script>
-<script src="sidebar.js?v=202612032043"></script>
+<script src="sales.js?v=202612061202"></script>
+<script src="month-goal.js?v=202612061202"></script>
+<script src="sales-all.js?v=202612061202"></script>
+<script src="photo.js?v=202612061202"></script>
+<script src="blog.js?v=202612061202"></script>
+<script src="mk-core.js?v=202612061202"></script>
+<script src="mkc-core.js?v=202612061202"></script>
+<script src="mka-core.js?v=202612061202"></script>
+<script src="mkd-core.js?v=202612061202"></script>
+<script src="marketing.js?v=202612061202"></script>
+<script src="sns-core.js?v=202612061202"></script>
+<script src="post.js?v=202612061202"></script>
+<script src="someday.js?v=202612061202"></script>
+<script src="contacts.js?v=202612061202"></script>
+<script src="refs.js?v=202612061202"></script>
+<script src="sim-merge.js?v=202612061202"></script>
+<script src="simtb.js?v=202612061202"></script>
+<script src="leaders-core.js?v=202612061202"></script>
+<script src="leaders.js?v=202612061202"></script>
+<script src="links.js?v=202612061202"></script>
+<script src="mt.js?v=202612061202"></script>
+<script src="le.js?v=202612061202"></script>
+<script src="edu-data.js?v=202612061202"></script>
+<script src="edu.js?v=202612061202"></script>
+<script src="reports.js?v=202612061202"></script>
+<script src="jo-guide-hire.js?v=202612061202"></script>
+<script src="jo-guide.js?v=202612061202"></script>
+<script src="jc.js?v=202612061202"></script>
+<script src="talkbot.js?v=202612061202"></script>
+<script src="work-core.js?v=202612061202"></script>
+<script src="work.js?v=202612061202"></script>
+<script src="fin-core.js?v=202612061202"></script>
+<script src="fin.js?v=202612061202"></script>
+<script src="gx-core.js?v=202612061202"></script>
+<script src="gx.js?v=202612061202"></script>
+<script src="att.js?v=202612061202"></script>
+<script src="idea.js?v=202612061202"></script>
+<script src="duty-seed.js?v=202612061202"></script>
+<script src="duty.js?v=202612061202"></script>
+<script src="brain-tree3d.js?v=202612061202"></script>
+<script src="brain.js?v=202612061202"></script>
+<script src="inc-core.js?v=202612061202"></script>
+<script src="inc.js?v=202612061202"></script>
+<script src="svy.js?v=202612061202"></script>
+<script src="qna.js?v=202612061202"></script>
+<script src="sidebar.js?v=202612061202"></script>
 </body>
 </html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>팔로 멤버 설문</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#493087">
+<link rel="icon" href="icon-192.png">
+<!-- 📝 멤버가 로그인 없이 답하는 설문 (survey.html?b=<지점 번호>, 플래너 [📝 설문] 탭이 링크를 줌). 문항은 DB surveys — 0111_survey.sql -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+:root { --p: #493087; --y: #E0D120; --bg: #f1eef8; --line: #ddd6ec; --sub: #6b6480; --err: #c0392b; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: #1d1a26; font: 16px/1.55 "Pretendard Variable", -apple-system, "Apple SD Gothic Neo", sans-serif; -webkit-text-size-adjust: 100%; }
+main { max-width: 680px; margin: 0 auto; padding: 16px 14px 60px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px; margin-bottom: 12px; }
+.head { border-top: 10px solid var(--p); }
+.head img { height: 30px; display: block; margin-bottom: 14px; }
+h1 { font-size: 22px; margin: 0 0 12px; line-height: 1.35; }
+.intro { white-space: pre-wrap; color: #3a3446; margin: 0; }
+.req { color: var(--err); font-size: 14px; margin: 14px 0 0; }
+.q h2 { font-size: 16.5px; font-weight: 600; margin: 0 0 12px; }
+.q h2 .star { color: var(--err); margin-left: 3px; }
+.q.bad { border-color: var(--err); }
+.q .msg { color: var(--err); font-size: 14px; margin: 10px 0 0; display: none; }
+.q.bad .msg { display: block; }
+input[type=text], textarea { width: 100%; font: inherit; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fbfaff; }
+input[type=text]:focus, textarea:focus { outline: 2px solid var(--p); outline-offset: -1px; background: #fff; }
+textarea { min-height: 88px; resize: vertical; }
+.opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px; border-radius: 10px; cursor: pointer; }
+.opt:hover { background: #f6f3fc; }
+.opt input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--p); flex: none; }
+.opt .other { margin-top: 6px; }
+.scale { display: flex; gap: 8px; align-items: center; }
+.scale label { flex: 1; text-align: center; cursor: pointer; }
+.scale input { position: absolute; opacity: 0; }
+.scale span { display: block; padding: 12px 0; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; background: #fbfaff; }
+.scale input:checked + span { background: var(--p); color: #fff; border-color: var(--p); }
+.scale input:focus-visible + span { outline: 2px solid var(--p); outline-offset: 2px; }
+.ends { display: flex; justify-content: space-between; color: var(--sub); font-size: 13px; margin-top: 6px; }
+button.send { width: 100%; padding: 15px; font: inherit; font-weight: 700; font-size: 17px; color: #fff; background: var(--p); border: 0; border-radius: 12px; cursor: pointer; }
+button.send:disabled { opacity: .6; }
+.done { text-align: center; padding: 40px 18px; }
+.done .big { font-size: 46px; }
+.foot { text-align: center; color: var(--sub); font-size: 13px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main id="app"><div class="card">불러오는 중…</div></main>
+<script src="config.js?v=202612061200"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(async () => {
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const app = document.getElementById("app");
+const db = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { persistSession: false } }); // 플래너와 같은 주소라 직원 로그인 세션을 건드리지 않게
+const P = new URLSearchParams(location.search), SURVEY = P.get("s") || "first_day", TEAM = +P.get("b") || 0;
+const { data: f, error } = await db.rpc("survey_form", { p_survey: SURVEY, p_team: TEAM });
+if (error || !f) { app.innerHTML = `<div class="card">설문 주소가 올바르지 않아요. 매니저님께 링크를 다시 받아 주세요.</div>`; return; }
+document.title = `팔로 ${f.team} ${f.title}`;
+const QS = [{ id: "_name", type: "short", title: "0. 성함", required: true }, ...f.questions];
+
+const field = (q) => {
+  const n = `q_${q.id}`;
+  if (q.type === "short") return `<input type="text" name="${n}" maxlength="${q.id === "_name" ? 40 : 300}" placeholder="내 답변" autocomplete="${q.id === "_name" ? "name" : "off"}">`;
+  if (q.type === "long") return `<textarea name="${n}" maxlength="3000" placeholder="내 답변"></textarea>`;
+  if (q.type === "scale") return `<div class="scale">${[1, 2, 3, 4, 5].map((v) => `<label><input type="radio" name="${n}" value="${v}"><span>${v}</span></label>`).join("")}</div>${q.low || q.high ? `<div class="ends"><span>${esc(q.low)}</span><span>${esc(q.high)}</span></div>` : ""}`;
+  const kind = q.type === "many" ? "checkbox" : "radio";
+  return (q.options ?? []).map((o) => `<label class="opt"><input type="${kind}" name="${n}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join("")
+    + (q.other ? `<label class="opt"><input type="${kind}" name="${n}" value="__other"><span style="flex:1">기타:<input type="text" class="other" name="${n}_other" maxlength="300" placeholder="직접 적기"></span></label>` : "");
+};
+app.innerHTML = `<div class="card head"><img src="gx/brand/sig-h.svg" alt="팔로"><h1>팔로 ${esc(f.team)} ${esc(f.title)}</h1><p class="intro">${esc(f.intro)}</p><p class="req">* 표시는 필수 질문이에요</p></div>
+  <form id="fm" novalidate>${QS.map((q) => `<section class="card q" data-id="${esc(q.id)}"><h2>${esc(q.title)}${q.required ? `<span class="star">*</span>` : ""}</h2>${field(q)}<p class="msg">필수 질문이에요</p></section>`).join("")}
+  <button class="send" type="submit">제출하기</button></form><p class="foot">팔로 · Language connects us</p>`;
+
+const fm = document.getElementById("fm");
+fm.addEventListener("input", (e) => { // 기타 칸에 쓰면 기타를 자동으로 고름
+  if (e.target.classList.contains("other") && e.target.value) { const box = e.target.closest(".opt").querySelector("input[value=__other]"); box.checked = true; }
+  e.target.closest(".q")?.classList.remove("bad");
+});
+const valueOf = (q) => {
+  const n = `q_${q.id}`, other = fm.elements[`${n}_other`]?.value.trim() ?? "";
+  const pick = (v) => v === "__other" ? other : v;
+  if (q.type === "many") return [...fm.querySelectorAll(`[name="${n}"]:checked`)].map((x) => pick(x.value)).filter(Boolean);
+  if (q.type === "one" || q.type === "scale") { const v = fm.querySelector(`[name="${n}"]:checked`)?.value; return v == null ? "" : q.type === "scale" ? +v : pick(v); }
+  return fm.elements[n].value.trim();
+};
+fm.onsubmit = async (e) => {
+  e.preventDefault();
+  let first = null;
+  const vals = QS.map((q) => { const a = valueOf(q), empty = a === "" || (Array.isArray(a) && !a.length); const sec = fm.querySelector(`.q[data-id="${CSS.escape(q.id)}"]`); sec.classList.toggle("bad", q.required && empty); if (q.required && empty) first ??= sec; return { id: q.id, q: q.title, a }; });
+  if (first) { first.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  const btn = fm.querySelector(".send"); btn.disabled = true; btn.textContent = "보내는 중…";
+  const { error } = await db.rpc("survey_submit", { p_survey: SURVEY, p_team: TEAM, p_name: vals[0].a, p_answers: vals.slice(1).filter((x) => x.a !== "" && !(Array.isArray(x.a) && !x.a.length)) });
+  if (error) { btn.disabled = false; btn.textContent = "제출하기"; alert("보내지 못했어요. 잠시 뒤 다시 눌러 주세요.\n(" + error.message + ")"); return; }
+  app.innerHTML = `<div class="card head done"><div class="big">💜</div><h1>고마워요, ${esc(vals[0].a)}님!</h1><p class="intro">답변이 매니저님께 전달됐어요.\n잠시 뒤 매니저님과 짧게 이야기 나눠요 🤗</p></div>`;
+  scrollTo(0, 0);
+};
+})();
+</script>
+</body>
+</html>
