@@ -44,7 +44,7 @@ body:not(.svyv) #svyView { display: none; }
 #svyView .svyedmeta label + label { margin-top: 10px; }
 #svyView .svyedmeta p { margin: 10px 0 0; }
 #svyView .svyedtop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
-#svyView .svyedtop .svyqt { flex: 1; min-width: 220px; font-weight: 600; }
+#svyView .svyedtop .svyqt { flex: 1; min-width: 220px; font-weight: 600; resize: vertical; }
 #svyView .svyedq > label { margin-top: 8px; }
 #svyView .svychk { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; color: var(--text); margin-top: 8px; cursor: pointer; }
 #svyView .svychk input { width: 18px; height: 18px; accent-color: var(--accent); }

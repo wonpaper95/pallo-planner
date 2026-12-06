@@ -30,8 +30,8 @@ input[type=text]:focus, textarea:focus { outline: 2px solid var(--p); outline-of
 textarea { min-height: 88px; resize: vertical; }
 .opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px; border-radius: 10px; cursor: pointer; }
 .opt:hover { background: #f6f3fc; }
-.opt input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--p); flex: none; }
-.opt .other { margin-top: 6px; }
+.opt input[type=radio], .opt input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--p); flex: none; }
+.opt .other { display: block; margin-top: 6px; }
 .scale { display: flex; gap: 8px; align-items: center; }
 .scale label { flex: 1; text-align: center; cursor: pointer; }
 .scale input { position: absolute; opacity: 0; }

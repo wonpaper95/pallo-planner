@@ -99,7 +99,7 @@ function drawEdit() {
       <label>첫 안내문<textarea id="svyI" rows="8" maxlength="3000">${esc(f.intro)}</textarea></label>
       <p class="mut">맨 위 '0. 성함'은 항상 들어가요. 문항을 지워도 이미 받은 답은 응답에 그대로 남아요.${SVY.form.updated_name ? ` · 마지막 수정 ${esc(SVY.form.updated_name)} ${esc(kst(SVY.form.updated_at).slice(0, 16).replace("T", " "))}` : ""}</p></div>
     ${f.questions.map((q, i) => `<section class="card svyedq" data-i="${i}">
-      <div class="svyedtop"><b>${i + 1}</b><input class="svyqt" maxlength="200" value="${esc(q.title)}" placeholder="질문"><select class="svyty">${Object.entries(TYPES).map(([k, l]) => `<option value="${k}" ${q.type === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="svyedtop"><b>${i + 1}</b><textarea class="svyqt" maxlength="200" rows="2" placeholder="질문">${esc(q.title)}</textarea><select class="svyty">${Object.entries(TYPES).map(([k, l]) => `<option value="${k}" ${q.type === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       ${q.type === "one" || q.type === "many" ? `<label>선택지 <span class="mut">한 줄에 하나</span><textarea class="svyop" rows="${Math.max(3, (q.options ?? []).length + 1)}">${esc((q.options ?? []).join("\n"))}</textarea></label><label class="svychk"><input type="checkbox" class="svyot" ${q.other ? "checked" : ""}> '기타: 직접 적기' 넣기</label>` : ""}
       ${q.type === "scale" ? `<div class="svyends"><label>1점 쪽 글<input class="svylo" maxlength="30" value="${esc(q.low ?? "")}"></label><label>5점 쪽 글<input class="svyhi" maxlength="30" value="${esc(q.high ?? "")}"></label></div>` : ""}
       <div class="svytools"><label class="svychk"><input type="checkbox" class="svyrq" ${q.required ? "checked" : ""}> 필수</label><span class="svyspace"></span>
