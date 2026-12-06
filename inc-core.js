@@ -3,7 +3,7 @@
 (() => {
 const DEF = {
   cur: "dg",
-  c: { fee: 7, roy: 3, ins: 10, base: 250, mgr: 2, cap: 1000, pay: "45", from: 5000, to: 10000, step: 1000,
+  c: { fee: 7, roy: 3, ins: 10, base: 250, mgr: 2, pay: "45", from: 5000, to: 10000, step: 1000,
        tiers: [[4500, 5], [5000, 6], [6000, 7], [7000, 8], [8000, 10]] },
   b: {
     dg: { name: "대구영어", S: 5000, thr: 5000, adBase: 0, adStep: 120, joBase: 0, joStep: 50, fixed: 0, leaders: 0, note: "" },
@@ -39,10 +39,10 @@ function calc(S, b, c) {
   const roy = S * c.roy / 100, fee = S * c.fee / 100, judge = S + b.leaders * 100;
   const contrib = judge - ad - jo - roy, rate = rateOf(judge, b, c);
   const mgr = Math.max(1, Math.round(c.mgr));
-  const per = Math.min(Math.max(0, contrib) * rate / 100 / mgr, Math.max(0, c.cap - c.base));
+  const per = Math.max(0, contrib) * rate / 100 / mgr; // 지급 상한 없음 (대표 12-06)
   const inc = per * mgr;
   const owner = S - fee - roy - b.fixed - ad - jo - inc * (1 + c.ins / 100);
-  return { S, judge, ad, jo, roy, contrib, rate, inc, per, pay: c.base + per, owner, capped: rate > 0 && per >= c.cap - c.base };
+  return { S, judge, ad, jo, roy, contrib, rate, inc, per, pay: c.base + per, owner };
 }
 window.INCC = { DEF, merge, rateOf, calc };
 })();

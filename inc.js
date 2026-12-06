@@ -10,7 +10,7 @@ const BR = [
 ];
 const CM = [
   ["fee", "결제수수료", "", "%"], ["roy", "로얄티", "순매출 대비", "%"], ["ins", "4대보험", "인센에 붙는 회사 부담", "%"],
-  ["base", "매니저 기본급", ""], ["mgr", "매니저 수", "똑같이 나눔", "명"], ["cap", "1인 월 총액 상한", "기본급 + 인센"],
+  ["base", "매니저 기본급", ""], ["mgr", "매니저 수", "똑같이 나눔", "명"],
 ];
 const PAY = [["55", "55% 이상 (+1%p)"], ["45", "45~55% (그대로)"], ["40", "40~45% (−1%p)"], ["lt40", "40% 미만 (인센 0)"]];
 let st = null, box = null, timer = 0;
@@ -59,7 +59,7 @@ function render() {
       <div class="incnote"><b>계산식</b><ul>
         <li>판정 매출 = 순매출 + 리더 수 × 100</li>
         <li>공헌이익 = 판정 매출 − 광고비 − 조교 인건비 − 로얄티</li>
-        <li>인센 합계 = 공헌이익 × 비율(구간 비율 ± 결제율 조정), 매니저 수로 똑같이 나눔. 1인 월 총액 상한까지만</li>
+        <li>인센 합계 = 공헌이익 × 비율(구간 비율 ± 결제율 조정), 매니저 수로 똑같이 나눔</li>
         <li>대표 몫 = 순매출 − 결제수수료 − 로얄티 − 고정비 − 광고비 − 조교 인건비 − 인센 합계 × (1 + 4대보험)</li>
         <li>광고비·조교 인건비는 순매출 5,000만일 때 값에서 1,000만 늘 때마다 정한 만큼 늘어요(5,000만 밑에선 그대로).</li>
       </ul></div>
@@ -73,7 +73,7 @@ function out() {
   box.querySelector("#incTiles").innerHTML = [
     ["공헌이익", won(x.contrib), "판정 매출 − 광고비 − 조교 − 로얄티"],
     ["적용 비율", x.rate + "%", x.rate ? "구간 비율 ± 결제율" : "인센 없음"],
-    ["매니저 1인 인센", won(x.per), `${Math.max(1, Math.round(c.mgr))}명 합계 ${won(x.inc)}${x.capped ? " · 상한 걸림" : ""}`],
+    ["매니저 1인 인센", won(x.per), `${Math.max(1, Math.round(c.mgr))}명 합계 ${won(x.inc)}`],
     ["매니저 1인 세전", won(x.pay), `기본급 ${f(c.base)}만 + 인센`],
     ["대표 몫", won(x.owner), b.note ? esc(b.note) : "비용·인센 다 내고 남는 돈", 1],
   ].map(([k, v, s, key]) => `<div class="inctile${key ? " key" : ""}"><span class="k">${k}</span><span class="v">${v}</span><span class="s">${s}</span></div>`).join("");
