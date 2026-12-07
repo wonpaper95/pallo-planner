@@ -525,8 +525,8 @@ async function delRow(r, d) {
   if (!confirm(`'${r.name}' 줄을 완전히 지울까요?\n잘못 넣은 줄만 지우세요. 그만둔 리더는 👋 그만둠으로 남겨야 근속·이탈 기록이 쌓여요.\n(출석·라포 기록도 같이 지워져요)`)) return;
   const auto = /^전산에서 자동 추가/.test(r.note ?? ""); // 🚫 전산이 넣은 줄(조교 등)을 지우면 다음 동기화에 다시 안 들어오게 (제안 마야·울산 #76)
   const { error } = await sb.from("leaders").delete().eq("id", r.id); if (fail(error)) return; d?.close();
-  if (auto) await sb.from("leader_sync_skip").insert({ team_id: r.team_id, name: r.name ?? "", phone: r.phone ?? "", by_name: myName ?? "" });
-  toast(auto ? "줄을 지웠어요 — 전산에서 다시 안 넣어요" : "줄을 지웠어요"); LD.load();
+  const skip = auto && !(await sb.from("leader_sync_skip").insert({ team_id: r.team_id, name: r.name ?? "", phone: r.phone ?? "", by_name: myName ?? "" })).error;
+  toast(skip ? "줄을 지웠어요 — 전산에서 다시 안 넣어요" : "줄을 지웠어요"); LD.load();
 }
 // 👋 그만둠: 그만둔 날·이유 남김 (그날부터 표에서 빠지고 맨 아래 접힌 칸에 남음) + 그 자리 새로 구할 빈 줄
 function endDlg(r) {
