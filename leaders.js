@@ -523,7 +523,10 @@ function editDlg(r, kind) {
 // 🗑 줄 지우기 (보드 줄 🗑 · 고치기 창 공용)
 async function delRow(r, d) {
   if (!confirm(`'${r.name}' 줄을 완전히 지울까요?\n잘못 넣은 줄만 지우세요. 그만둔 리더는 👋 그만둠으로 남겨야 근속·이탈 기록이 쌓여요.\n(출석·라포 기록도 같이 지워져요)`)) return;
-  const { error } = await sb.from("leaders").delete().eq("id", r.id); if (fail(error)) return; d?.close(); toast("줄을 지웠어요"); LD.load();
+  const auto = /^전산에서 자동 추가/.test(r.note ?? ""); // 🚫 전산이 넣은 줄(조교 등)을 지우면 다음 동기화에 다시 안 들어오게 (제안 마야·울산 #76)
+  const { error } = await sb.from("leaders").delete().eq("id", r.id); if (fail(error)) return; d?.close();
+  if (auto) await sb.from("leader_sync_skip").insert({ team_id: r.team_id, name: r.name ?? "", phone: r.phone ?? "", by_name: myName ?? "" });
+  toast(auto ? "줄을 지웠어요 — 전산에서 다시 안 넣어요" : "줄을 지웠어요"); LD.load();
 }
 // 👋 그만둠: 그만둔 날·이유 남김 (그날부터 표에서 빠지고 맨 아래 접힌 칸에 남음) + 그 자리 새로 구할 빈 줄
 function endDlg(r) {
@@ -839,19 +842,21 @@ LD.syncJeonsan = async function (data) {
     const { data: rows, error } = await sb.from("leaders").select("id, name, phone, grp, slot").eq("team_id", team.id); if (error) { report[code] = error.message; continue; }
     const first = (i) => b.a.find((x) => x[1] === i)?.[3] ?? "";
     const hit = b.r.map(([n, p], i) => LDC.matchJeonsan(n, p, rows, first(i))), up = new Map(), miss = new Set(), added = [];
-    // 플래너에 없는 전산 리더 → 자동 추가 (전산 수업 이름으로 반·시간대 칸 찾기). 이름 없는 리더('?')는 건너뜀
+    const skips = (await sb.from("leader_sync_skip").select("name, phone").eq("team_id", team.id)).data ?? [], skip = new Set(); // 🚫 매니저가 지운 자동 추가 줄(조교 등) — 표가 아직 없어도 동기화는 그대로
+    // 플래너에 없는 전산 리더 → 자동 추가 (전산 수업 이름으로 반·시간대 칸 찾기). 이름 없는 리더('?')·막은 사람은 건너뜀
     for (const [i, [n, p]] of b.r.entries()) {
       if (hit[i] || !n || n === "?") continue;
+      if (LDC.skipped(n, p, skips)) { skip.add(i); continue; }
       const course = first(i), { grp, slot } = LDC.courseSlot(course, rows);
       const { data: nl, error: e2 } = await sb.from("leaders").insert({ team_id: team.id, kind: "leader", grp, slot, name: n, phone: p, note: `전산에서 자동 추가 (${course || "수업 모름"})` }).select("id, name, phone, grp, slot").single();
       if (e2) { miss.add(n); continue; } hit[i] = nl; rows.push(nl); added.push(n);
     }
-    for (const [d, i, st, course] of b.a) { if (d < LDC.SYNC_START) continue; if (!hit[i]) { miss.add(b.r[i][0]); continue; }
+    for (const [d, i, st, course] of b.a) { if (d < LDC.SYNC_START) continue; if (!hit[i]) { if (!skip.has(i)) miss.add(b.r[i][0]); continue; }
       const l = LDC.matchJeonsan(b.r[i][0], b.r[i][1], rows, course) ?? hit[i]; // 같은 사람 여러 줄이면 그날 수업 반에 맞는 줄
       up.set(`${l.id}:${d}`, { leader_id: l.id, day: d, state: st, by_name: "전산", at: new Date().toISOString(), ...(st === "O" ? { sub: "" } : {}) }); }
     const list = [...up.values()], os = list.filter((x) => x.state === "O"), xs = list.filter((x) => x.state === "X"); // X 는 sub(대타) 안 건드림 — 열이 다르면 한 번에 못 보냄
     const errs = (await Promise.all([os, xs].filter((l) => l.length).map((l) => sb.from("leader_att").upsert(l)))).map((r) => r.error?.message).filter(Boolean);
-    report[team.name] = errs.length ? errs.join(" / ") : { 반영: list.length, 새로추가: added, 못찾은리더: [...miss] };
+    report[team.name] = errs.length ? errs.join(" / ") : { 반영: list.length, 새로추가: added, 못찾은리더: [...miss], 안넣음: [...skip].map((i) => b.r[i][0]) };
   }
   if (V() && document.body.classList.contains("ldv")) LD.load();
   return report;

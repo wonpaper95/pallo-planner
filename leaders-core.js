@@ -81,6 +81,11 @@ const LDC = {
     const e = rows.filter((r) => n(r.name).split("/").includes(n(name))); if (e.length) return pick(e);
     return LDC.matchSub(name, rows);
   },
+  // 🚫 전산 자동 추가 막은 사람인지 (제안 마야·울산 #76): 전화 뒤 8자리가 같거나, 전화가 없으면 이름이 정확히 같을 때만 (비슷한 이름은 안 막음)
+  skipped(name, phone, skips) {
+    const p8 = (x) => String(x ?? "").replace(/\D/g, "").slice(-8), n = (x) => String(x ?? "").replace(/\(.*?\)|\s/g, "");
+    return skips.some((s) => (p8(phone).length === 8 && p8(s.phone).length === 8 ? p8(phone) === p8(s.phone) : !!n(name) && n(name) === n(s.name)));
+  },
   // 보기 필터 (3지점 공통): 평일 오전 = 월수·화목 12시 전, 평일 오후 = 12시부터(저녁 포함), 주말 = 토일
   FILTERS: [["all", "전체"], ["am", "평일 오전"], ["pm", "평일 오후"], ["we", "주말"], ["mw", "월·수"], ["tt", "화·목"]],
   // 두 개 같이 고르기 (제안 세연 #50): 'pm+mw' = 평일 오후 그리고 월수. 시간(오전·오후) 하나 + 요일(월수·화목·주말) 하나, 같은 줄은 바꿔 끼움, 다시 누르면 끔
