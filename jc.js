@@ -124,7 +124,7 @@ function shell() {
     <form class="jcform" data-f="name"><input name="name" maxlength="20" placeholder="조교 이름 입력"><button class="btn">이름 추가</button></form></details></section>
   <section class="jcpanel"><div class="jcgbar"><h3>체크리스트</h3><button type="button" class="btn ghost" data-act="today">오늘로 이동</button></div>
     <form class="jcform" data-f="task"><input name="body" maxlength="120" placeholder="할일 추가 (■ 로 시작하면 구간 제목 줄)"><select name="sec" class="jcsecsel" aria-label="넣을 칸" hidden></select><button class="btn">추가</button></form>
-    ${jo() ? "" : `<div class="jcsecq"><button type="button" class="btn ghost" data-act="mksec" title="맨 위에 두 칸 제목 줄을 만들어요. 지금 할일은 ⏰ 칸 아래에 들어가고, 중요한 건 ⇅ 눌러서 🔥 칸으로 옮겨요">＋ 칸 나누기 (🔥 우선순위 · ⏰ 오늘 하루 끝낼 일)</button><span class="mut">할일 줄의 ⇅ 로 칸을 옮겨요</span></div>`}
+    ${jo() ? "" : `<div class="jcsecq"><button type="button" class="btn ghost" data-act="mksec" title="맨 위에 두 칸 제목 줄을 만들어요. 지금 할일은 ⏰ 칸 아래에 들어가고, 중요한 건 ⇅ 눌러서 🔥 칸으로 옮겨요">＋ 칸 나누기 (🔥 우선순위 · ⏰ 오늘 하루 끝낼 일)</button><form class="jcform jcsecadd" data-f="sec"><input name="body" maxlength="40" placeholder="새 칸 이름 (예: 📞 연락할 일)"><button class="btn ghost">＋ 칸 추가</button></form><span class="mut">할일 줄의 ⇅ 로 칸을 옮겨요</span></div>`}
     <div id="jcGrid"></div></section>`;
 }
 
@@ -150,7 +150,7 @@ function renderSecOpts() {
   const secs = JC.tasks.filter((t) => t.page === JC.page && t.body.startsWith("■")), cur = sel.value;
   sel.hidden = !secs.length;
   sel.innerHTML = `<option value="">칸: 맨 아래</option>` + secs.map((t) => `<option value="${t.id}" ${String(t.id) === cur ? "selected" : ""}>${esc(t.body.slice(1).trim())}</option>`).join("");
-  const q = V().querySelector(".jcsecq"); if (q) q.hidden = SECS.every(([t]) => secs.some((x) => x.body === `■ ${t}`));
+  const mk = V().querySelector("[data-act=mksec]"); if (mk) mk.hidden = SECS.every(([t]) => secs.some((x) => x.body === `■ ${t}`)); // 기본 두 칸이 있으면 그 버튼만 숨김 — ＋ 칸 추가는 계속 (신고 은서 #77)
 }
 const bySort = (a, b) => a.sort - b.sort || a.id - b.id;
 async function saveOrder(list) { // 이 페이지 할일 새 순서 → 바뀐 줄만 저장
@@ -358,6 +358,8 @@ function bind() {
   v.addEventListener("submit", async (e) => {
     e.preventDefault(); const f = e.target, t = JC.team; let r;
     if (f.dataset.f === "task") { const body = f.body.value.trim(); if (!body) return; f.body.value = ""; const sec = +f.sec?.value || 0; r = await sb.from("jc_tasks").insert({ team_id: t, page: JC.page, body, sort: nextSort(JC.tasks.filter((x) => x.page === JC.page)) }).select().single(); if (!r.error && sec) { JC.tasks.push(r.data); return moveTask(r.data.id, sec); } }
+    if (f.dataset.f === "sec") { const name = f.body.value.trim().replace(/^■\s*/, ""); if (!name) return toast("칸 이름을 적어 주세요"); f.body.value = ""; const mine = JC.tasks.filter((x) => x.page === JC.page), used = mine.filter((x) => x.body.startsWith("■")).map((x) => x.mark); // 새 칸 = 맨 아래 ■ 제목 줄, 아직 안 쓴 색
+      r = await sb.from("jc_tasks").insert({ team_id: t, page: JC.page, body: `■ ${name}`, mark: ["blue", "green", "red", "yellow"].find((c) => !used.includes(c)) ?? "", sort: nextSort(mine) }); }
     if (f.dataset.f === "read") { const name = f.name.value.trim(); if (!name) return toast("이름을 적어 주세요"); const level = f.level.value; f.name.value = ""; f.level.value = ""; r = await sb.from("jc_reads").insert({ team_id: t, page: JC.page, day: today(), slot: f.dataset.slot, name, level, by_name: whoNow() }); }
     if (f.dataset.f === "name") { const name = f.name.value.trim(); if (!name) return; f.name.value = ""; r = await sb.from("jc_names").insert({ team_id: t, name, color: COLORS[JC.names.length % COLORS.length], sort: JC.names.length }); }
     if (f.dataset.f === "memo") { const body = f.body.value.trim(); if (!body) return; const who = jo() ? f.who.value : myName ?? ""; if (jo() && !who) return toast("✍️ 보내는 사람(내 이름)을 골라 주세요"); if (jo()) try { localStorage.setItem(whoKey(), who); } catch {} f.body.value = ""; r = await sb.from("jc_memos").insert({ team_id: t, page: JC.page, kind: f.dataset.kind, body, by_name: who }); }

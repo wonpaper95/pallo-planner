@@ -116,6 +116,7 @@ body:not(.jcv) #jcView { display: none; }
 /* 할일 칸 나누기: 🔥 우선순위 · ⏰ 오늘 하루 끝낼 일 (■ 구간 제목 줄 + 강조 색) · 넣을 칸 고르기 · ⇅ 칸 옮기기 */
 #jcView .jcsecq { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; } #jcView .jcsecq[hidden], #jcView .jcsecsel[hidden] { display: none; }
 #jcView .jcsecsel { flex: none; width: auto; max-width: 200px; }
+#jcView .jcsecadd { margin: 0; flex: 1 1 260px; max-width: 420px; } #jcView [data-act=mksec][hidden] { display: none; }
 #jcView .jcmvt { font-size: 14px; }
 .jcpop .jcmvl { display: flex; flex-direction: column; gap: 6px; }
 .jcpop .jcmvl button { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; } .jcpop .jcmvl button:hover { background: var(--hover); }
