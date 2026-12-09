@@ -20,6 +20,9 @@ const rapTd = (r, m) => rapOn() ? `<td>${stars(r, m)}</td>` : "";
 const range = () => LD.mode === "month" ? [LDC.monthStart(LD.anchor), LDC.monthEnd(LD.anchor)] : [LDC.addMonths(LD.anchor, -2), LDC.monthEnd(LD.anchor)];
 const statMonth = () => LDC.monthStart(LD.anchor);
 
+// PostgREST 는 한 번에 1000줄까지만 줌 → 3달치 출석(큰 지점 1000줄↑)이 잘려 몇몇 리더 출석이 안 보이고 눌러도 안 바뀌던 문제 (신고 채림·대구영어 #79). 정렬해서 쪽마다 받은 만큼 넘김
+async function allRows(mk) { const out = [];
+  for (;;) { const { data, error } = await mk().range(out.length, out.length + 999); if (error) return { error }; out.push(...data); if (!data.length) return { data: out }; } } // 서버가 1000보다 적게 줘도 안 빠지게 빈 쪽까지
 LD.load = async function () {
   LD.anchor ??= today();
   if (admin() && !teams.length) teams = (await sb.from("teams").select("*").order("sort")).data ?? []; // 앱 켜자마자 이 탭이면 지점 목록이 아직 없을 수 있음
@@ -35,11 +38,11 @@ LD.load = async function () {
   const { data: rows, error } = await sb.from("leaders").select("*").eq("team_id", LD.team).order("sort").order("id");
   if (fail(error)) return;
   const ids = rows.map((r) => r.id);
-  const [a, w, mo, ce, rp, cf, ac, br, ms] = ids.length ? await Promise.all([sb.from("leader_att").select("leader_id, day, state, sub").in("leader_id", ids).gte("day", aFrom).lte("day", aTo),
+  const [a, w, mo, ce, rp, cf, ac, br, ms] = ids.length ? await Promise.all([allRows(() => sb.from("leader_att").select("leader_id, day, state, sub").in("leader_id", ids).gte("day", aFrom).lte("day", aTo).order("day").order("leader_id")),
     sb.from("leader_awards").select("*").in("leader_id", ids),
     sb.from("leader_months").select("*").in("leader_id", ids).gte("month", LDC.addMonths(aFrom, -1)).lte("month", aTo),
     sb.from("leader_certs").select("*").in("leader_id", ids),
-    sb.from("leader_rapports").select("*").in("leader_id", ids).gte("month", LDC.addMonths(aFrom, -1)).lte("month", aTo).order("name"),
+    allRows(() => sb.from("leader_rapports").select("*").in("leader_id", ids).gte("month", LDC.addMonths(aFrom, -1)).lte("month", aTo).order("name").order("leader_id").order("month").order("user_id")),
     sb.from("leader_confirm").select("*").in("leader_id", ids).in("day", [today(), tmr()]),
     sb.from("leader_att_counts").select("*").in("leader_id", ids),
     rapOn() ? sb.from("leader_birth").select("*").in("leader_id", ids) : { data: [] },
