@@ -322,14 +322,15 @@ const msgAll = (rs, d) => { const ok = rs.filter(onDuty); if (!ok.length) return
 const attTog = (r, d) => { const s = LD.att.get(r.id)?.get(d) ?? ""; return `<button class="batt ${s === "O" ? "atton" : s === "X" ? "attoff" : ""}" data-batt="${r.id}" data-day="${d}" title="실제 출석 — 누르면 참 → 불참 → 비움 (잘못 누르면 아래 되돌리기)">${s === "O" ? "⭕ 참" : s === "X" ? "❌ 불참" : "참·불참"}</button>`; };
 // 🧑‍🎓 빈자리 줄에 사람 이름(조교 등)을 적어 둔 칸 = 그 사람이 대신 들어옴 → 확정 리더 칩과 똑같이 온다 확인·문자·대타·참불참을 씀 (신고 은서 11-15). 상태는 그대로 '구해야 함'(이름만으론 확정 안 됨), '구해야됨 (유정)' 같은 안내 줄은 제외
 const covered = (r) => r.status !== "확정" && r.name !== VACANT && !/^구해야/.test(r.name), onDuty = (r) => r.status === "확정" || covered(r);
+const offOn = (r, d) => !LD.subs.get(r.id)?.get(d) && LD.att.get(r.id)?.get(d) === "X"; // 그날 불참(대타 이름 없음)
 const NEED = "대타 필요"; // ponytail: leader_confirm.note 로 표시 (칸 추가 없이) — 통계에 필요해지면 need_sub 칸으로 옮기기
 function chip(r, d) {
   const td = d === today(), right = (x, y, z) => `<span class="cfr">${onDuty(r) ? `<span class="msgs">${msgKinds(d).map((k) => msgBox(r, d, k)).join("")}</span>` : ""}${x}${td ? `${y || `<i class="sl1"></i>`}${z || `<i class="sl2"></i>`}` : ""}</span>`; // 대타 · 참불참(오늘만) · 지각(오늘만) — 없어도 자리는 비워 둠 (오와열)
   if (!onDuty(r)) return `<span class="cfm vac ${r.name === VACANT ? "" : "named"}"><span class="vcn"><button data-vac="${r.id}" title="누르면 이 자리에 들어갈 사람 이름 적기 (조교 등) — 자리는 계속 구하는 중">${r.name === VACANT ? "빈자리" : `<b>${esc(r.name)}</b>`}</button>${tags(r)}</span><span class="tel"></span>${right(`<span class="subslot"></span>`)}${noteLine(r)}${r.need_note ? `<span class="cfnt">🔴 ${esc(r.need_note)}</span>` : ""}</span>`;
   const c = LD.cfm?.get(`${r.id}:${d}`), sub = LD.subs.get(r.id)?.get(d) ?? "";
-  const need = c?.note === NEED, on = c && !need;
-  return `<span class="cfm ${on ? "on" : ""} ${sub ? "hasub" : ""} ${need && !sub ? "needsub" : ""} ${covered(r) ? "cov" : ""}"><button data-cfm="${r.id}" data-day="${d}" title="${on ? `${hm(c.at)} ${esc(c.by_name)} 확인 — 누르면 취소` : "연락해서 온다고 하면 누르기"}">${on ? "✅" : "⬜"} <b>${esc(r.name)}</b>${tags(r)}${on && c.note ? ` <b class="cfnote">⏰ ${esc(c.note)}</b>` : ""}</button>${covered(r) ? `<button type="button" class="vcedit" data-vac="${r.id}" title="자리에 들어갈 사람 이름 고치기 (비우면 다시 빈자리) · 자리는 계속 구하는 중">✏️</button>` : ""}${tel(r) || `<span class="tel"></span>`}`
-    + right(`<button class="${sub ? "subtag" : need ? "subneed" : "subadd"}" data-sub="${r.id}" data-day="${d}" title="${sub ? "대타 고치기·지우기" : need ? `${hm(c.at)} ${esc(c.by_name)} 표시 — 구하면 눌러서 이름 넣기` : "못 온다고 하면 누르기"}">${sub ? `🔁 대타 ${esc(sub)}` : need ? "🆘 대타 구하는 중" : `🔁 ${NEED}`}</button>`, !sub && attTog(r, d), on && lateSel(r.id, c.note)) + `${noteLine(r)}${covered(r) ? `<span class="cfnt">🔴 정식 리더 구하는 중${r.need_note ? ` · ${esc(r.need_note)}` : ""}</span>` : ""}</span>`;
+  const off = offOn(r, d), need = c?.note === NEED || off, on = c && !need; // 📋 리더 리스트에 미리 ❌ 불참 찍은 날 = 보드에서도 불참 · 대타 필요 (제안 은서 #78)
+  return `<span class="cfm ${on ? "on" : ""} ${sub ? "hasub" : ""} ${need && !sub ? "needsub" : ""} ${covered(r) ? "cov" : ""}"><button data-cfm="${r.id}" data-day="${d}" title="${on ? `${hm(c.at)} ${esc(c.by_name)} 확인 — 누르면 취소` : "연락해서 온다고 하면 누르기"}">${on ? "✅" : "⬜"} <b>${esc(r.name)}</b>${tags(r)}${on && c.note ? ` <b class="cfnote">⏰ ${esc(c.note)}</b>` : ""}${off && !td ? ` <b class="cfnote">❌ 불참</b>` : ""}</button>${covered(r) ? `<button type="button" class="vcedit" data-vac="${r.id}" title="자리에 들어갈 사람 이름 고치기 (비우면 다시 빈자리) · 자리는 계속 구하는 중">✏️</button>` : ""}${tel(r) || `<span class="tel"></span>`}`
+    + right(`<button class="${sub ? "subtag" : need ? "subneed" : "subadd"}" data-sub="${r.id}" data-day="${d}" title="${sub ? "대타 고치기·지우기" : need ? `${off ? "리더 리스트에 불참 표시됨" : `${hm(c.at)} ${esc(c.by_name)} 표시`} — 구하면 눌러서 이름 넣기` : "못 온다고 하면 누르기"}">${sub ? `🔁 대타 ${esc(sub)}` : need ? "🆘 대타 구하는 중" : `🔁 ${NEED}`}</button>`, !sub && attTog(r, d), on && lateSel(r.id, c.note)) + `${noteLine(r)}${covered(r) ? `<span class="cfnt">🔴 정식 리더 구하는 중${r.need_note ? ` · ${esc(r.need_note)}` : ""}</span>` : ""}</span>`;
 }
 function dayCard(d, label) {
   const g = grpOn(d), head = (x = "") => `<h3>${label} <span class="dd">${md(d)}(${dw(d)})${g ? ` · ${g}` : ""}</span>${x}</h3>`;
@@ -337,7 +338,7 @@ function dayCard(d, label) {
   const rs = LD.rows.filter((r) => r.grp === g && isLeader(r) && workOn(r, d)), ok = rs.filter(onDuty);
   const attN = (st) => ok.filter((r) => LD.att.get(r.id)?.get(d) === st).length;
   const noteOf = (r) => LD.cfm?.get(`${r.id}:${d}`), hasSub = (r) => LD.subs.get(r.id)?.get(d);
-  const done = ok.filter((r) => noteOf(r) && noteOf(r).note !== NEED).length, subs = ok.filter(hasSub).length, need = ok.filter((r) => noteOf(r)?.note === NEED && !hasSub(r)).length;
+  const done = ok.filter((r) => noteOf(r) && noteOf(r).note !== NEED && !offOn(r, d)).length, subs = ok.filter(hasSub).length, need = ok.filter((r) => (noteOf(r)?.note === NEED || offOn(r, d)) && !hasSub(r)).length;
   const msgN = msgKinds(d).map((k) => ` · ${MSG[k][1]} <b class="${ok.length && ok.every((r) => msgOn(r.id, d, k)) ? "on" : ""}">${ok.filter((r) => msgOn(r.id, d, k)).length}/${ok.length}</b>`).join("");
   const pool = subsOn(g, d), subOk = pool.filter((s) => LD.cfm?.has(`${s.id}:${d}`)).length, used = new Set(), times = bySlot(rs).map(([t, list, cell]) => { const ss = pool.filter((s) => LDC.subWhen(s, g).grp === g && LDC.cellHasSub(cell, s, g)); ss.forEach((s) => used.add(s.id));
     return `<div class="tdrow"><b>${esc(t || "시간 미정")}</b><div class="tdc">${msgAll(list, d)}${list.map((r) => chip(r, d)).join("")}</div></div>${subLine(ss, d)}`; }).join("");
@@ -765,7 +766,7 @@ document.addEventListener("click", async (e) => {
     nx ? LD.att.get(id)?.set(d, nx) : LD.att.get(id)?.delete(d); LD.subs.get(id)?.delete(d); LD.render(); // 다시 불러오는 동안 또 눌러도 맞게 바로 반영
     undoBar(`${md(d)} ${r.name}: ${attLabel(cur, cs)} → ${attLabel(nx, "")}`, () => setAtt(id, d, cur, cs)); return LD.load(); }
   if (b.dataset.sub) { // 🔁 오늘·내일 대타: 그날 출석 X + 대타 이름 (대타 해준 리더는 출석 인정) · 비우면 기록 지움
-    const id = +b.dataset.sub, d = b.dataset.day, r = LD.rows.find((x) => x.id === id), cur = LD.subs.get(id)?.get(d) ?? "", st = LD.att.get(id)?.get(d) ?? "", k = `${id}:${d}`, need = LD.cfm.get(k)?.note === NEED;
+    const id = +b.dataset.sub, d = b.dataset.day, r = LD.rows.find((x) => x.id === id), cur = LD.subs.get(id)?.get(d) ?? "", st = LD.att.get(id)?.get(d) ?? "", k = `${id}:${d}`, need = LD.cfm.get(k)?.note === NEED || offOn(r, d);
     if (!cur && !need) { const { data, error } = await sb.from("leader_confirm").upsert({ leader_id: id, day: d, by_name: myName ?? "", at: new Date().toISOString(), note: NEED }).select().single(); if (fail(error)) return; LD.cfm.set(k, data); return LD.render(); }
     const v = prompt(`${md(d)}(${dw(d)}) ${r.name} 대신 들어갈 대타 이름은요?\n(비우고 확인하면 ${cur ? "대타를" : "'대타 필요' 표시를"} 지워요)`, cur); if (v === null) return;
     const s = v.trim().slice(0, 40);
