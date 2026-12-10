@@ -158,21 +158,21 @@ const same = (r) => LD.rows.filter((x) => x.name === r.name);
 const people = (rs) => [...new Map([...rs].sort((a, b) => isSub(b) - isSub(a)).map((r) => [r.name, r])).values()]; // 이름당 한 줄 (뒤 값이 이김 → 메인 리더 줄 우선)
 const cntOf = (r) => LD.cnt?.get(r.name) ?? { base: r.att_base || 0, o: 0, sub: new Set(), n: r.att_base || 0 };
 const certOf = (r, g) => same(r).map((x) => LD.certs?.get(`${x.id}:${g}`)).find(Boolean);
+const dpTag = (sd, td = today()) => { const t = LDC.dPlus(sd, td), m = LDC.monthsSince(sd, td); return t ? `<b class="dp">${t}${m > 0 ? ` <small>· ${m}개월</small>` : ""}</b>` : ""; }; // 첫 시작일 D+491 · 16개월 (제안 은서 #81)
 const birthOf = (r) => same(r).map((x) => LD.birth?.get(x.id)).find(Boolean);
 const certDue = (r) => !isPerson(r) ? [] : LDC.certs(cntOf(r).n).filter((c) => c.ok && !certOf(r, c.grade));
 const saveBirth = async (r, val) => { const id = same(r).find((x) => LD.birth?.has(x.id))?.id ?? r.id;
   const { error } = val ? await sb.from("leader_birth").upsert({ leader_id: id, birth: val }) : await sb.from("leader_birth").delete().eq("leader_id", id);
   if (!error) val ? LD.birth.set(id, val) : LD.birth.delete(id); return error; };
 const birthLine = (r) => (rapOn() && r.name !== VACANT ? `<span class="ed1 nf bdl" data-f="birth" title="누르면 생년월일 적기 (조교에겐 안 보여요)">${birthOf(r) ? `🎂 ${esc(birthOf(r))}` : `<span class="addh">+ 생년월일</span>`}</span>` : "");
-function certCell(r) {
+function certCell(r) { // ☑ 2급 ☐ 1급 체크 — 기준 횟수 전이어도 이미 받았으면 바로 체크 (제안 은서 #80)
   if (r.name === VACANT) return `<td></td>`;
-  const c = cntOf(r), why = `이전 ${c.base} + 출석 ${c.o} + 대타 ${c.sub.size}`;
-  let wait = false;
-  return `<td class="certc">${rapOn() ? `<button class="cntb" data-cnt title="${why} — 누르면 이전 횟수 넣기">${c.n}회</button>` : `<b class="cntb" title="${why}">${c.n}회</b>`}${LDC.certs(c.n).map((x) => { const done = certOf(r, x.grade);
-    if (done) return `<button class="cert done" data-cert="${x.grade}" title="${x.grade}급 ${md(done.issued_on)} 발급${done.by_name ? ` · ${esc(done.by_name)}` : ""} — 누르면 취소">${x.grade}급 ✓</button>`;
-    if (x.ok) return `<button class="cert due" data-cert="${x.grade}" title="${x.grade}급 자격증 발급 대상 (${x.need}회) — 누르면 발급 기록">${x.grade}급</button>`;
-    if (wait || r.end_day) return ""; wait = true;
-    return `<span class="cert wait" title="${x.need}회부터 ${x.grade}급">${x.grade}급까지 ${x.left}회</span>`; }).join("")}</td>`;
+  const c = cntOf(r), why = `이전 ${c.base} + 출석 ${c.o} + 대타 ${c.sub.size}`, cs = LDC.certs(c.n);
+  const ck = cs.map((x) => { const done = certOf(r, x.grade); // 2급 먼저
+    if (done) return `<button class="cert done" data-cert="${x.grade}" title="${x.grade}급 ${md(done.issued_on)} 취득${done.by_name ? ` · ${esc(done.by_name)}` : ""} — 누르면 취소">☑ ${x.grade}급</button>`;
+    return `<button class="cert ${x.ok ? "due" : "ck"}" data-cert="${x.grade}" title="${x.ok ? `${x.grade}급 발급 대상 (${x.need}회)` : `${x.need}회부터 ${x.grade}급 — 이미 받았으면 눌러서 체크`}">☐ ${x.grade}급</button>`; }).join("");
+  const next = r.end_day ? null : cs.find((x) => !x.ok && !certOf(r, x.grade));
+  return `<td class="certc">${rapOn() ? `<button class="cntb" data-cnt title="${why} — 누르면 이전 횟수 넣기">${c.n}회</button>` : `<b class="cntb" title="${why}">${c.n}회</b>`}<span class="ckrow">${ck}</span>${next ? `<span class="cert wait" title="${next.need}회부터 ${next.grade}급">${next.grade}급까지 ${next.left}회</span>` : ""}</td>`;
 }
 // 🔢 이전 횟수: 플래너 기록(10월~) 전에 참여한 횟수. 같은 이름 줄 전부에 같이 저장
 function cntDlg(r) {
@@ -204,7 +204,7 @@ function subTable(sm, gone = false) { // gone: 👋 그만둔 서브·대기만 
   const rs = LD.rows.filter((r) => (isSub(r) || (gone && isHold(r))) && LDC.activeIn(r, from, LDC.showTo(to, today())) && LDC.goneBy(r, today(), to) === gone).sort((a, b) => (b.promote - a.promote) || m3.reduce((n, m) => n + cov(b, m) - cov(a, m), 0));
   const body = rs.map((r) => { const c3 = m3.reduce((n, m) => n + cov(r, m), 0);
     return `<tr data-id="${r.id}" class="${r.end_day ? "gone" : ""}">${nameCell(r).replace("</b>", `</b>${r.kind === "wait" ? ` <span class="mut">⏳ 대기</span>` : ""}`)}<td class="nt ed1" data-f="avail" title="누르면 가능 요일·시간 적기">${r.avail ? esc(r.avail) : `<span class="addh">+ 가능 시간</span>`}</td>`
-      + `<td class="sd ed1${sdCls(r)}" data-f="start_day" title="누르면 첫 시작일 고치기${sdCls(r) ? " — 첫 수업이 곧이에요, 미리 챙기기" : ""}">${r.start_day ? esc(r.start_day) : `<span class="addh">+ 날짜</span>`}${LDC.dPlus(r.start_day, today()) ? `<b class="dp">${LDC.dPlus(r.start_day, today())}</b>` : ""}${birthLine(r)}</td>`
+      + `<td class="sd ed1${sdCls(r)}" data-f="start_day" title="누르면 첫 시작일 고치기${sdCls(r) ? " — 첫 수업이 곧이에요, 미리 챙기기" : ""}">${r.start_day ? esc(r.start_day) : `<span class="addh">+ 날짜</span>`}${dpTag(r.start_day)}${birthLine(r)}</td>`
       + `${rapTd(r, sm)}<td class="m"><b>${cov(r, sm)}</b>번 <small class="mut">· 3달 ${c3}</small></td>`
       + `<td><button class="promo ${r.promote ? "on" : ""}" data-promote title="메인 리더 승격 후보 — 누르면 바뀜">${r.promote ? "⭐ 후보" : "☆"}</button> <button class="slotedit" data-ldedit title="메인으로 올리기 = 구분을 리더로, 반·시간대 고르기">⬆️</button></td>`
       + `${certCell(r)}${endBtn(r)}<td class="nt ed1" data-f="note" title="누르면 메모 적기">${r.note ? esc(r.note) : `<span class="addh">+ 적기</span>`}</td></tr>`; }).join("");
@@ -392,7 +392,7 @@ function renderFlat() {
   const on = new Set(rs.map((r) => r.name)), goneRs = people(LD.rows.filter((r) => isPerson(r) && LDC.goneBy(r, td) && !on.has(r.name))).sort((a, b) => b.end_day.localeCompare(a.end_day)); // 👋 그만둔 사람은 맨 아래 접힌 칸 (제안 은서 #42)
   const row = (r) => `<tr data-id="${r.id}">${nameCell(r)}<td>${KIND_L[r.kind] ?? ""}${r.end_day ? ` <button class="endb back" data-endback title="${md(r.end_day)} 그만둠 취소 — 다시 활동">↩️</button>` : ""}</td><td>${esc(whereOf(r, td))} <button class="slotedit" data-ldedit title="요일·시간대 고치기">✏️</button></td><td>${esc(lvTxt(r.level)) || "–"}</td>`
     + `${rapOn() ? `<td class="ed1" data-f="birth" title="누르면 생년월일 적기">${birthOf(r) ? esc(birthOf(r)) : `<span class="addh">+ 적기</span>`}</td>` : ""}`
-    + `<td class="sd ed1" data-f="start_day" title="누르면 첫 시작일 고치기">${r.start_day ? esc(r.start_day) : `<span class="addh">+ 날짜</span>`}${LDC.dPlus(r.start_day, td) ? `<b class="dp">${LDC.dPlus(r.start_day, td)}</b>` : ""}</td>${certCell(r)}${noteTd(r)}</tr>`;
+    + `<td class="sd ed1" data-f="start_day" title="누르면 첫 시작일 고치기">${r.start_day ? esc(r.start_day) : `<span class="addh">+ 날짜</span>`}${dpTag(r.start_day, td)}</td>${certCell(r)}${noteTd(r)}</tr>`;
   const tbl = (title, list) => `<section class="ldblk ldflat"><h3>${title} <span class="mut">${list.length}명</span></h3>${list.length ? `<div class="ldtw"><table><tr><th>이름</th><th>구분</th><th>반 · 시간대</th><th>레벨</th>${rapOn() ? "<th>생년월일</th>" : ""}<th>첫 시작일</th><th>🔢 참여 · 📜 자격증</th><th>특이사항</th></tr>${list.map(row).join("")}</table></div>` : ""}</section>`;
   const n = (r) => cntOf(r).n, byN = [...rs].sort((a, b) => n(b) - n(a) || a.name.localeCompare(b.name, "ko"));
   const mo = (r) => LDC.monthsSince(r.start_day, td), byMo = rs.filter((r) => mo(r) != null).sort((a, b) => mo(b) - mo(a) || a.name.localeCompare(b.name, "ko")), noDay = rs.filter((r) => mo(r) == null);
@@ -424,7 +424,7 @@ function renderList() {
       const head = `<tr><th>레벨</th><th>자리</th><th>리더</th><th>첫 시작일 <small class="agh">✏️ 눌러서 고치기</small>${rapOn() ? ` <small class="agh">· 🎂 생년월일</small>` : ""}</th>${rapTh()}<th>상태</th><th>그만둠</th>${LD.mode === "q3" ? months.map((m) => `<th>${ym(m)}</th>`).join("")
         : `<th>출석${g ? ` <small class="agh">윗줄 ${DOW[LDC.DAYS[g][0]]} · 아랫줄 ${DOW[LDC.DAYS[g][1]]}</small>` : ""}</th><th>${ym(sm)}</th>`}${LD.mode === "month" ? `<th>특이사항 <small class="agh">✏️ 눌러서 적기</small></th><th class="sm" title="리더교육 했음/아직 — 누르면 바뀜">교육</th><th class="sm" title="참여 횟수 · 자격증 — 48회 2급 · 96회 1급">🔢 참여 · 📜</th>` : ""}</tr>`;
       const body = rs.map((r) => `<tr data-id="${r.id}" class="${rowCls(r, sm)}"><td data-f="level"><span class="lddrag" draggable="true" title="끌어서 이 칸 안 순서 바꾸기 (PC)">⠿</span>${esc(r.level)}</td><td data-f="seat">${esc(r.seat)}</td>`
-        + `${nameCell(r)}<td class="sd ed1${sdCls(r)}" data-f="start_day" title="누르면 첫 시작일 고치기${sdCls(r) ? " — 첫 수업이 곧이에요, 미리 챙기기" : ""}">${r.start_day ? esc(r.start_day) : `<span class="addh">+ 날짜</span>`}${LDC.dPlus(r.start_day, today()) ? `<b class="dp">${LDC.dPlus(r.start_day, today())}</b>` : ""}${birthLine(r)}</td>`
+        + `${nameCell(r)}<td class="sd ed1${sdCls(r)}" data-f="start_day" title="누르면 첫 시작일 고치기${sdCls(r) ? " — 첫 수업이 곧이에요, 미리 챙기기" : ""}">${r.start_day ? esc(r.start_day) : `<span class="addh">+ 날짜</span>`}${dpTag(r.start_day)}${birthLine(r)}</td>`
         + `${rapTd(r, sm)}<td>${stBox(r)}</td>${endBtn(r)}`
         + (LD.mode === "q3" ? months.map((m) => monthCell(r, m)).join("") : `<td class="att2">${attGrid(r, ses, g)}</td><td>${flags(r, sm)}</td>`)
         + (LD.mode === "month" ? `${noteTd(r)}<td>${eduBox(r)}</td>${certCell(r)}` : "") + `</tr>`).join("");
@@ -440,7 +440,7 @@ function renderList() {
   const staffBlock = (staff) => { if (!staff.length) return ""; // 🧑‍💼 워킹스텝: 반이 저마다 달라서 출석은 한 칸에 날짜 버튼으로
     const head = `<tr><th>업무</th><th>이름</th><th>첫 시작일 <small class="agh">✏️ 눌러서 고치기</small></th>${rapTh()}<th>상태</th><th>그만둠</th>${LD.mode === "q3" ? months.map((m) => `<th>${ym(m)}</th>`).join("") : `<th>출석</th><th>${ym(sm)}</th>`}<th>비고 <small class="agh">✏️ 눌러서 적기</small></th></tr>`;
     const body = staff.map((r) => `<tr data-id="${r.id}" class="${rowCls(r, sm)}"><td data-f="slot">${esc([r.grp, r.slot].filter(Boolean).join(" "))}</td>`
-      + `${nameCell(r)}<td class="sd ed1${sdCls(r)}" data-f="start_day" title="누르면 첫 시작일 고치기${sdCls(r) ? " — 첫 수업이 곧이에요, 미리 챙기기" : ""}">${r.start_day ? esc(r.start_day) : `<span class="addh">+ 날짜</span>`}${LDC.dPlus(r.start_day, today()) ? `<b class="dp">${LDC.dPlus(r.start_day, today())}</b>` : ""}</td>`
+      + `${nameCell(r)}<td class="sd ed1${sdCls(r)}" data-f="start_day" title="누르면 첫 시작일 고치기${sdCls(r) ? " — 첫 수업이 곧이에요, 미리 챙기기" : ""}">${r.start_day ? esc(r.start_day) : `<span class="addh">+ 날짜</span>`}${dpTag(r.start_day)}</td>`
       + `${rapTd(r, sm)}<td>${stBox(r)}</td>${endBtn(r)}`
       + (LD.mode === "q3" ? months.map((m) => monthCell(r, m)).join("")
         : `<td class="ina">${r.grp ? LDC.sessions(r.grp, from, to).map((d) => attBtn(r, d, `${md(d)}(${dw(d)})`)).join("") : `<span class="mut">–</span>`}</td><td>${flags(r, sm)}</td>`)
@@ -579,20 +579,20 @@ async function holdBack(r) {
 // 📜 자격증 발급 기록 (발급일 고름) · 이미 발급했으면 취소
 async function certDlg(r, g) {
   const done = certOf(r, g);
-  if (done) { if (!confirm(`${r.name} ${g}급 자격증 발급 기록(${md(done.issued_on)}${done.by_name ? ` · ${done.by_name}` : ""})을 취소할까요?`)) return;
+  if (done) { if (!confirm(`${r.name} ${g}급 자격증 체크(${md(done.issued_on)}${done.by_name ? ` · ${done.by_name}` : ""})을 취소할까요?`)) return;
     const { error } = await sb.from("leader_certs").delete().eq("leader_id", done.leader_id).eq("grade", g); if (fail(error)) return; LD.certs.delete(`${done.leader_id}:${g}`); return LD.render(); }
   const c = LDC.certs(cntOf(r).n).find((x) => x.grade === g);
-  const d = dlg(`<form method="dialog" class="ldform"><h2>📜 ${esc(r.name)} ${g}급 자격증 발급</h2>
-    <p class="mut" style="margin:0">참여 ${cntOf(r).n}회 · ${g}급 기준 ${c.need}회</p>
-    <label>발급일<input type="date" name="issued_on" value="${today()}" required></label>
-    <div class="row"><span style="flex:1"></span><button type="button" class="btn ghost" id="ldX">취소</button><button class="btn">발급 기록</button></div></form>`);
+  const d = dlg(`<form method="dialog" class="ldform"><h2>📜 ${esc(r.name)} ${g}급 자격증 취득</h2>
+    <p class="mut" style="margin:0">참여 ${cntOf(r).n}회 · ${g}급 기준 ${c.need}회${c.ok ? "" : " — 기준 전이지만 이미 받았으면 체크해요"}</p>
+    <label>취득일<input type="date" name="issued_on" value="${today()}" required></label>
+    <div class="row"><span style="flex:1"></span><button type="button" class="btn ghost" id="ldX">취소</button><button class="btn">☑ 체크</button></div></form>`);
   const f = d.querySelector("form");
   d.querySelector("#ldX").onclick = () => d.close();
   f.onsubmit = async (e) => {
     e.preventDefault();
     const row = { leader_id: r.id, grade: g, issued_on: f.issued_on.value, by_name: myName ?? "" };
     const { error } = await sb.from("leader_certs").insert(row); if (fail(error)) return;
-    LD.certs.set(`${r.id}:${g}`, row); d.close(); toast(`📜 ${r.name} ${g}급 발급 기록했어요`); LD.render();
+    LD.certs.set(`${r.id}:${g}`, row); d.close(); toast(`📜 ${r.name} ${g}급 체크했어요`); LD.render();
   };
 }
 const VACANT = "(구하는 중)"; // 빈 자리 줄 이름 → 확정 누르면 새 리더 이름 물어봄
