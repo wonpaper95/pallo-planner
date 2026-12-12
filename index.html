@@ -278,6 +278,11 @@ body.off-drag .grip, body.off-star .star { visibility: hidden; overflow: hidden;
 #refDlg .refup { display: block; width: 100%; text-align: center; padding: 12px; font-size: 16px; cursor: pointer; }
 #refDlg .refadd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 #refDlg .refadd input { flex: 1; min-width: 140px; padding: 7px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; }
+#refDlg .refrow.on { background: var(--hover); }
+#refDlg .refnote { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 15px; } /* 📝 글로 정리하기 */
+#refDlg .refnote small { font-size: 13px; }
+#refDlg .refnote input, #refDlg .refnote textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 9px 12px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 15px; }
+#refDlg .refnote textarea { min-height: 220px; line-height: 1.6; resize: vertical; }
 .chip.none, .tm.none, .qb.empty { opacity: .4; border-color: transparent; padding: 1px 4px; }
 .row:hover .chip.none, .row:hover .tm.none, .row:hover .qb.empty { opacity: 1; border-color: var(--line); }
 .add { color: var(--sub); padding: 6px 8px; width: 100%; text-align: left; border-radius: 6px; }
