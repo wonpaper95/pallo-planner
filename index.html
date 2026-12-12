@@ -78,6 +78,9 @@ main { padding: 20px 24px 120px; min-width: 0; }
 .mk.rep { color: #fff; background: #7c5cff; border-color: #7c5cff; }
 .row.rep:not(.done) { box-shadow: inset 3px 0 #7c5cff; background: color-mix(in srgb, #7c5cff 8%, transparent); }
 .qb.rpb.on { border-color: #7c5cff; }
+/* 🟢 하는중: 줄 연두색 · 다른 표시(🔥·★·몰입)보다 우선 */
+#days .row.doing:not(.done) { box-shadow: inset 4px 0 #7cc520; background: color-mix(in srgb, #a3e635 28%, transparent); }
+.qb.dob.on { opacity: 1; background: #a3e635; border-color: #7cc520; color: #1f2d0a; font-weight: 700; padding: 1px 8px; }
 #repbox { border-color: #7c5cff66 !important; margin-bottom: 10px !important; }
 /* 중요·오늘 꼭 → 밝은 빨간색 */
 .row.hot:not(.done) { box-shadow: inset 3px 0 #ff4d4f; background: color-mix(in srgb, #ff4d4f 9%, transparent); }
@@ -2115,11 +2118,11 @@ async function toggleTeamTask(id, done) {
   view === "team" ? loadTeam() : loadAll();
 }
 function rowHtml(t) {
-  return `<div class="row ${t.done ? "done" : ""} ${t.must_do ? "hot" : t.important ? "imp" : t.report ? "rep" : ""} ${W.inFocus(t.start_time, focusOf()) ? "focus" : ""}" data-id="${t.id}">
+  return `<div class="row ${t.done ? "done" : ""} ${t.must_do ? "hot" : t.important ? "imp" : t.report ? "rep" : ""} ${t.doing && !t.done ? "doing" : ""} ${W.inFocus(t.start_time, focusOf()) ? "focus" : ""}" data-id="${t.id}">
     <span class="grip" aria-label="끌어서 다른 날로 옮기기" title="끌어서 옮기기">⠿</span>
     <input type="checkbox" ${t.done ? "checked" : ""} aria-label="완료">
     <div class="tw">${stBadge(t)}<textarea rows="1" placeholder="할 일 입력" ${assignedToMe(t) ? "readonly" : ""}>${esc(t.title)}</textarea></div>
-    <div class="meta">${marks(t)}${quickBtns(t)}${timeBtn(t)}${REF.btn(t)}${chip(t)}${t.report || t.done ? "" : `<button class="qb rpb empty" data-act="rep" title="보고 받을 일로 표시">📥</button>`}</div>
+    <div class="meta">${marks(t)}${quickBtns(t)}${timeBtn(t)}${REF.btn(t)}${chip(t)}${t.report || t.done ? "" : `<button class="qb rpb empty" data-act="rep" title="보고 받을 일로 표시">📥</button>`}${t.done ? "" : `<button class="qb dob ${t.doing ? "on" : "empty"}" data-act="doing" title="${t.doing ? "하는중 — 누르면 꺼요" : "지금 하는 일로 표시 (줄이 연두색)"}">${t.doing ? "🟢 하는중" : "하는중"}</button>`}</div>
     <button class="star ${t.important ? "on" : ""}" data-act="star" aria-label="${t.important ? "중요 끄기" : "중요 표시"}" title="중요">${t.important ? "★" : "☆"}</button>
     <button class="more" data-act="open" aria-label="자세히">⋯</button></div>`;
 }
@@ -2240,6 +2243,7 @@ $("#days").addEventListener("click", async (e) => {
   if (act === "est" || act === "start") { const b = e.target.closest("[data-act]"); popFor?.t.id === taskOf(b).id && popFor.kind === act ? closePop() : openPop(b, taskOf(b), act); }
   if (act === "ref") REF.open(taskOf(e.target)); // 📎 참고 링크·파일
   if (act === "star") { const t = taskOf(e.target); if (await save(t.id, { important: !t.important })) renderWeek(); }
+  if (act === "doing") { const t = taskOf(e.target); if (await save(t.id, { doing: !t.doing })) renderWeek(); return; } // 🟢 하는중 (대표 요청 12-12)
   if (act === "rep") { const t = taskOf(e.target); if (await save(t.id, { report: !t.report })) { renderWeek(); toast(t.report ? "📥 보고 받을 일로 표시했어요" : "보고 받기 표시를 껐어요"); } }
 });
 $("#days").addEventListener("change", async (e) => {
