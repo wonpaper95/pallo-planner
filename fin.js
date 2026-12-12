@@ -534,27 +534,32 @@ async function trashDlg() {
 // 🔁 스탭페이 입력 창 (대표 12-12: 매니저가 총액 1,900,000 을 매출에 적고 회차를 안 적음) — 총 금액·개월 → 이번 달 매출 = 매달 받는 금액, 코멘트에 1/N → 다음 달부터 주황 줄
 // r 있으면 그 줄을 고침 (결제수단에서 스탭페이를 고를 때 · 매출 칸 [🔁 입력]), 없으면 [+ 스탭페이 신규] = 새 줄
 function stepDlg(r) {
-  const v = r?.vals ?? {}, t0 = toNum(v.매출), n0 = +v.할부개월 || 0;
+  const v = r?.vals ?? {}, t0 = toNum(v.매출), n0 = +v.할부개월 || 0, ask = !!r && t0 > 0; // 이미 적힌 매출이 총액인지 한 달 금액인지 몰라서 먼저 고름 (대구일중점: 한 달 190,000 + 회차만 빠진 줄)
   const dlg = document.getElementById("fnStep") ?? document.body.appendChild(Object.assign(document.createElement("dialog"), { id: "fnStep", className: "fndlg" }));
   const opts = (n, sel) => Array.from({ length: n }, (_, i) => `<option ${i + 1 === sel ? "selected" : ""}>${i + 1}</option>`).join("");
   dlg.innerHTML = `<form method="dialog"><h3>🔁 스탭페이 결제 입력 <small class="mut">${esc([v.이름, v.멤버쉽].filter(Boolean).join(" · "))}</small></h3>
-    <label>총 결제 금액 <small class="mut">회원이 낸 전체 금액</small><input name="total" inputmode="numeric" value="${t0 > 0 ? fmtNum(t0) : ""}" placeholder="예: 1,900,000" required></label>
+    ${ask ? `<fieldset class="fnstepask"><legend>지금 매출 칸에 적힌 <b>${won(t0)}</b> 은</legend><label><input type="radio" name="was" value="total" required> 총 금액 (전체)</label><label><input type="radio" name="was" value="pay"> 한 달 금액</label></fieldset>` : ""}
+    <label>총 결제 금액 <small class="mut">회원이 낸 전체 금액</small><input name="total" inputmode="numeric" value="${t0 > 0 && !ask ? fmtNum(t0) : ""}" placeholder="예: 1,900,000" required></label>
     <div class="fnrow"><label>몇 개월로 나눠요<select name="months" required><option value="">고르기</option>${opts(12, n0)}</select></label><label>이번이 몇 회차<select name="turn">${opts(n0 || 12, 1)}</select></label></div>
     <label>매달 받는 금액 = 이번 달 매출 <small class="mut">총액 ÷ 개월로 자동 · 실제 받은 금액이 다르면 고쳐요</small><input name="pay" inputmode="numeric" required></label>
     <p class="fnstepsum"></p>
     <menu><button class="btn ghost" value="cancel" formnovalidate>${r ? "그대로 두기" : "취소"}</button><button class="btn" value="ok">${r ? "이대로 적기" : "매출 줄 넣기"}</button></menu></form>`;
   const f = dlg.querySelector("form"), el = (n) => f.elements[n], num = (n) => toNum(el(n).value) ?? 0;
-  let typed = false; // 매달 금액을 손으로 고쳤으면 총액·개월을 바꿔도 그대로
+  let typed = false, fromPay = false; // typed = 매달 금액을 손으로 고침(총액·개월을 바꿔도 그대로) · fromPay = 총액 = 매달 금액 × 개월
   const calc = () => {
-    const tot = num("total"), m = +el("months").value, turn = +el("turn").value;
+    const m = +el("months").value, turn = +el("turn").value;
+    if (fromPay) el("total").value = num("pay") > 0 && m ? fmtNum(num("pay") * m) : "";
+    const tot = num("total");
     if (!typed) el("pay").value = tot > 0 && m ? fmtNum(Math.round(tot / m)) : "";
     const pay = num("pay"), day = +(v.날짜 || (FN.month === ymNow() ? today() : "")).slice(8, 10);
     el("total").setCustomValidity(tot > 0 ? "" : "총 금액을 숫자로 적어요");
     el("pay").setCustomValidity(pay > 0 ? "" : "매달 금액을 숫자로 적어요");
-    f.querySelector(".fnstepsum").innerHTML = !(tot > 0 && m && pay > 0) ? "총 금액과 개월을 고르면 이번 달 매출이 계산돼요"
+    f.querySelector(".fnstepsum").innerHTML = ask && !f.elements.was.value ? "먼저 위에서 매출 칸 금액이 총 금액인지 한 달 금액인지 골라요" : !(tot > 0 && m && pay > 0) ? "총 금액과 개월을 고르면 이번 달 매출이 계산돼요"
       : `이번 달 매출에 <b>${won(pay)}</b> · 코멘트에 <b>${turn}/${m}</b>` + (turn < m ? `<br>다음 달부터 매달 ${day ? `${day}일에 ` : "같은 날에 "}<b>${turn + 1}/${m}</b>${turn + 1 < m ? ` ~ ${m}/${m}` : ""} 이 주황 줄로 떠요 → 결제되면 [✓ 결제됨]` : "<br>마지막(또는 한 번에 다) 결제라 다음 달엔 안 떠요");
   };
   f.oninput = (e) => {
+    if (e.target.name === "was") { fromPay = typed = e.target.value === "pay"; el("total").value = fromPay ? "" : fmtNum(t0); el("pay").value = fromPay ? fmtNum(t0) : ""; }
+    if (e.target === el("total")) fromPay = false;
     if (e.target === el("pay")) typed = true;
     if (e.target === el("months")) { const m = +el("months").value || 12, t = Math.min(+el("turn").value, m); el("turn").innerHTML = opts(m, t); }
     calc();
