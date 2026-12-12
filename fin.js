@@ -238,7 +238,7 @@ function helpHtml() {
     <li><b>칸 옮기기</b> ${k("↑")}${k("↓")} 위아래 줄 · ${k("Enter")} 아래 줄 (${k("Shift+Enter")} 위) · ${k("←")}${k("→")} 글 끝에서 옆 칸</li>
     <li><b>저장</b> 칸을 고치면 바로 저장되고 몇 초 뒤 우리 재무 시트로 넘어가요. 시트에 적은 건 5분마다 들어와요</li>
     <li><b>🔀 시트와 플래너가 다를 때</b> 플래너가 기준이에요 — 시트에서 이미 적힌 칸을 고치면 5분 안에 플래너 값으로 자동으로 되돌아가요 (고치려면 플래너에서). 시트에서 빈 칸을 채운 건 플래너로 들어와요. 시트에서 새로 적은 줄·지운 줄만 위에 알려 줘요</li>
-    <li><b>🔁 스탭페이 주황 줄</b> 지난달 스탭페이 줄의 다음 회차가 이 달 같은 날에 주황으로 떠요 (회차는 멤버쉽·코멘트에 <b>2/6</b> 처럼 — 안 적으면 ⚠️). 결제됐으면 ${k("✓ 결제됨")} → 매출에 들어가요 · 안 됐으면 ${k("✕")} · 누르기 전엔 합계·시트에 안 들어가요</li>
+    <li><b>🔁 스탭페이 주황 줄</b> 지난달 스탭페이 줄의 다음 회차가 이 달 같은 날에 주황으로 떠요 (회차는 멤버쉽·코멘트에 <b>2/6</b> 처럼 — 안 적으면 ⚠️). 결제됐으면 ${k("✓ 결제됨")} → 매출에 들어가요 · 안 됐으면 ${k("✕")} · 누르기 전엔 합계·시트에 안 들어가요. <b>새 스탭페이</b>는 ${k("🔁 + 스탭페이 신규")} (또는 결제수단에서 스탭페이 고르기) → 총 금액·개월만 적으면 매달 금액·회차가 들어가요</li>
     <li><b>📎 첨부</b> 영수증·증빙을 올려요${admin() ? "" : " (열어 보는 건 대표님만)"} · <b>⚠️ 덜 쓴 줄</b> 주황 테두리 칸 = 꼭 적어야 할 칸</li>
   </ul></details>`;
 }
@@ -317,12 +317,13 @@ function cellIn(r, k, need) {
   if (!canEdit()) return `<td class="${NUMK.has(k) ? "num" : ""} ${neg ? "neg" : ""}${nd}" title="${esc(dt)}">${esc(show)}</td>`;
   // 환불·시작전환불·디파짓(가입/환불)인데 매출이 + 면 칸을 주황으로 + [−로] 버튼 (신고 11-10). 환불정산은 + 가 맞아서 뺌 (신고 마야 11-10)
   const flip = k === "매출" && ["환불", "시작전환불", "디파짓(가입/환불)"].includes(String(r.vals.거래형태 ?? "").trim()) && (toNum(v) ?? 0) > 0;
-  return `<td class="${nd}${flip ? " fnflip" : ""}" style="min-width:${W_[k] ?? 80}px">${flip ? "<span class=fnflipw>" : ""}<input size="1" data-id="${r.id}" data-k="${k}" value="${esc(show)}" title="${esc(dt || String(v))}" class="${NUMK.has(k) ? "num" : ""} ${neg ? "neg" : ""}" ${NUMK.has(k) ? 'inputmode="decimal"' : ""} >${flip ? `<button data-act="neg" data-id="${r.id}" title="환불이면 − 금액이에요 · 누르면 −${esc(show)} 로 바꿔요 (가입 디파짓이면 그대로 두세요)">−로</button></span>` : ""}</td>`;
+  const step = k === "매출" && FNC.stepNoTurn(r); // 🔁 스탭페이인데 회차 없음 → 총액을 적었을 수 있어서 입력 창 버튼 (대표 12-12)
+  return `<td class="${nd}${flip || step ? " fnflip" : ""}" style="min-width:${(W_[k] ?? 80) + (step ? 60 : 0)}px">${flip || step ? "<span class=fnflipw>" : ""}<input size="1" data-id="${r.id}" data-k="${k}" value="${esc(show)}" title="${esc(dt || String(v))}" class="${NUMK.has(k) ? "num" : ""} ${neg ? "neg" : ""}" ${NUMK.has(k) ? 'inputmode="decimal"' : ""} >${flip ? `<button data-act="neg" data-id="${r.id}" title="환불이면 − 금액이에요 · 누르면 −${esc(show)} 로 바꿔요 (가입 디파짓이면 그대로 두세요)">−로</button></span>` : step ? `<button data-act="step" data-id="${r.id}" title="스탭페이 총 금액·개월을 적으면 이번 달 매출(매달 받는 금액)과 회차(1/6)를 넣어요 → 다음 달부터 자동으로 떠요">🔁 입력</button></span>` : ""}</td>`;
 }
 const planTr = (x) => `<tr class="fnplan" title="🔁 스탭페이 다음 회차 예정 — 결제됐으면 [✓ 결제됨] (누르기 전엔 합계·시트에 안 들어가요)">${SALE_H.map((k, i) => `<td class="${NUMK.has(k) ? "num" : ""}">${i ? "" : "🔁 "}${esc(showOf(k, x.vals[k] ?? ""))}</td>`).join("")}${jo() ? "" : "<td></td>"}${canEdit() ? `<td class="fnplanb"><button class="btn" data-act="plan-ok" data-pid="${x.id}">✓ 결제됨</button><button class="btn ghost" data-act="plan-no" data-pid="${x.id}" title="결제가 안 됐어요 (회원이 그만둠 등) — 🗑 지운 줄에서 되살릴 수 있어요">✕</button></td>` : ""}</tr>`;
 function saleHtml() {
   const rows = sorted("sale"), s = summary(rows, 0), pl = planRows(), ps = pl.reduce((n, x) => n + (toNum(x.vals.매출) ?? 0), 0);
-  return `<section class="fnpanel"><div class="fngbar"><h3>매출 <small class="mut">${rows.length}건 · ${won(s.net)}</small>${pl.length ? ` <button class="btn ghost fnplango" data-act="plan-go" title="표 아래 주황 줄 — 결제됐으면 ✓ 결제됨">🔁 스탭페이 예정 ${pl.length}건 · ${won(ps)} <small>(합계 밖)</small></button>` : ""}</h3>${fSel()}${missBtn(visible().filter((r) => r.kind === "sale" && missing(r).length).length)}${canEdit() ? `<button class="btn" data-act="add" data-kind="sale">+ 매출 줄</button>` : ""}</div>
+  return `<section class="fnpanel"><div class="fngbar"><h3>매출 <small class="mut">${rows.length}건 · ${won(s.net)}</small>${pl.length ? ` <button class="btn ghost fnplango" data-act="plan-go" title="표 아래 주황 줄 — 결제됐으면 ✓ 결제됨">🔁 스탭페이 예정 ${pl.length}건 · ${won(ps)} <small>(합계 밖)</small></button>` : ""}</h3>${fSel()}${missBtn(visible().filter((r) => r.kind === "sale" && missing(r).length).length)}${canEdit() ? `<button class="btn ghost fnstepnew" data-act="step-new" title="스탭페이 할부 결제 — 총 금액·개월만 적으면 이번 달 매출(매달 받는 금액)과 회차(1/6)를 넣고, 다음 달부터 주황 줄로 자동으로 떠요">🔁 + 스탭페이 신규</button><button class="btn" data-act="add" data-kind="sale">+ 매출 줄</button>` : ""}</div>
     <div class="fnscroll fnfull"><table class="fntbl"><thead><tr>${SALE_H.map((k) => `<th>${k}</th>`).join("")}${jo() ? "" : "<th>📎</th>"}${canEdit() ? "<th></th>" : ""}</tr></thead>
     <tbody>${rows.map((r) => { const [m, tr] = trOf(r); return `${tr}${SALE_H.map((k) => cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("") + pl.map(planTr).join("") || `<tr><td colspan="${SALE_H.length + 2}" class="mut fnnone">${FN.miss ? "덜 쓴 줄이 없어요 👍" : FN.q || FK.some((k) => FN.f[k]) ? "찾는 줄이 없어요" : "아직 없어요"}</td></tr>`}</tbody></table></div></section>`;
 }
@@ -460,9 +461,9 @@ async function pasteGrid(t, text) {
   toast(grid.length > 1 || w > 1 ? `📋 ${grid.length}줄 × ${w}칸 붙였어요${added.length ? ` (새 줄 ${added.length}개)` : ""}` : "📋 붙였어요");
   await Promise.all(saves);
 }
-async function addRow(kind, sec) {
+async function addRow(kind, sec, extra = {}) {
   const d = FN.month === ymNow() ? today() : "";
-  const vals = kind === "sale" ? { 날짜: d } : { 구분: sec, 날짜: ["본사지출", "지점기타지출", DEPOSIT, BOOK].includes(sec) ? d : "" };
+  const vals = kind === "sale" ? { 날짜: d, ...extra } : { 구분: sec, 날짜: ["본사지출", "지점기타지출", DEPOSIT, BOOK].includes(sec) ? d : "" };
   const sort = Math.max(FN.lastSort?.[kind] ?? 0, ...FN.rows.filter((r) => r.kind === kind).map((r) => r.sort)) + 1; // [+ 줄] 빨리 두 번 눌러도 같은 번호 안 나오게 (저장 기다리기 전에 잡아 둠)
   (FN.lastSort ??= {})[kind] = sort;
   const { data, error } = await sb.from("fin_rows").insert({ team_id: FN.team, month: FN.month, kind, vals, sort }).select(COLS).single();
@@ -530,6 +531,47 @@ async function trashDlg() {
   dlg.showModal();
 }
 
+// 🔁 스탭페이 입력 창 (대표 12-12: 매니저가 총액 1,900,000 을 매출에 적고 회차를 안 적음) — 총 금액·개월 → 이번 달 매출 = 매달 받는 금액, 코멘트에 1/N → 다음 달부터 주황 줄
+// r 있으면 그 줄을 고침 (결제수단에서 스탭페이를 고를 때 · 매출 칸 [🔁 입력]), 없으면 [+ 스탭페이 신규] = 새 줄
+function stepDlg(r) {
+  const v = r?.vals ?? {}, t0 = toNum(v.매출), n0 = +v.할부개월 || 0;
+  const dlg = document.getElementById("fnStep") ?? document.body.appendChild(Object.assign(document.createElement("dialog"), { id: "fnStep", className: "fndlg" }));
+  const opts = (n, sel) => Array.from({ length: n }, (_, i) => `<option ${i + 1 === sel ? "selected" : ""}>${i + 1}</option>`).join("");
+  dlg.innerHTML = `<form method="dialog"><h3>🔁 스탭페이 결제 입력 <small class="mut">${esc([v.이름, v.멤버쉽].filter(Boolean).join(" · "))}</small></h3>
+    <label>총 결제 금액 <small class="mut">회원이 낸 전체 금액</small><input name="total" inputmode="numeric" value="${t0 > 0 ? fmtNum(t0) : ""}" placeholder="예: 1,900,000" required></label>
+    <div class="fnrow"><label>몇 개월로 나눠요<select name="months" required><option value="">고르기</option>${opts(12, n0)}</select></label><label>이번이 몇 회차<select name="turn">${opts(n0 || 12, 1)}</select></label></div>
+    <label>매달 받는 금액 = 이번 달 매출 <small class="mut">총액 ÷ 개월로 자동 · 실제 받은 금액이 다르면 고쳐요</small><input name="pay" inputmode="numeric" required></label>
+    <p class="fnstepsum"></p>
+    <menu><button class="btn ghost" value="cancel" formnovalidate>${r ? "그대로 두기" : "취소"}</button><button class="btn" value="ok">${r ? "이대로 적기" : "매출 줄 넣기"}</button></menu></form>`;
+  const f = dlg.querySelector("form"), el = (n) => f.elements[n], num = (n) => toNum(el(n).value) ?? 0;
+  let typed = false; // 매달 금액을 손으로 고쳤으면 총액·개월을 바꿔도 그대로
+  const calc = () => {
+    const tot = num("total"), m = +el("months").value, turn = +el("turn").value;
+    if (!typed) el("pay").value = tot > 0 && m ? fmtNum(Math.round(tot / m)) : "";
+    const pay = num("pay"), day = +(v.날짜 || (FN.month === ymNow() ? today() : "")).slice(8, 10);
+    el("total").setCustomValidity(tot > 0 ? "" : "총 금액을 숫자로 적어요");
+    el("pay").setCustomValidity(pay > 0 ? "" : "매달 금액을 숫자로 적어요");
+    f.querySelector(".fnstepsum").innerHTML = !(tot > 0 && m && pay > 0) ? "총 금액과 개월을 고르면 이번 달 매출이 계산돼요"
+      : `이번 달 매출에 <b>${won(pay)}</b> · 코멘트에 <b>${turn}/${m}</b>` + (turn < m ? `<br>다음 달부터 매달 ${day ? `${day}일에 ` : "같은 날에 "}<b>${turn + 1}/${m}</b>${turn + 1 < m ? ` ~ ${m}/${m}` : ""} 이 주황 줄로 떠요 → 결제되면 [✓ 결제됨]` : "<br>마지막(또는 한 번에 다) 결제라 다음 달엔 안 떠요");
+  };
+  f.oninput = (e) => {
+    if (e.target === el("pay")) typed = true;
+    if (e.target === el("months")) { const m = +el("months").value || 12, t = Math.min(+el("turn").value, m); el("turn").innerHTML = opts(m, t); }
+    calc();
+  };
+  f.onchange = (e) => { if (e.target.matches("input[inputmode]") && toNum(e.target.value) !== null) e.target.value = fmtNum(toNum(e.target.value)); };
+  calc();
+  dlg.returnValue = ""; // Esc 로 닫으면 지난번 값(ok)이 남아 있어서
+  dlg.onclose = async () => {
+    if (dlg.returnValue !== "ok") return;
+    const patch = FNC.stepFill(v, { total: num("total"), months: +el("months").value, turn: +el("turn").value, pay: num("pay") });
+    if (!r) { await addRow("sale", null, { 결제수단: "스탭페이", ...patch }); return toast("🔁 스탭페이 줄을 넣었어요 — 멤버쉽·이름·전화번호 같은 나머지 칸을 적어 주세요"); }
+    const live = FN.rows.find((x) => x.id === r.id); if (!live) return;
+    if (await patchRow(live, patch)) { render(); toast(`🔁 이번 달 매출 ${won(patch.매출)} · 회차를 적었어요 — 다음 달부터 자동으로 떠요`); }
+  };
+  dlg.showModal(); (r ? el("months") : el("total")).focus();
+}
+
 // 📎 첨부: 대표 = 목록·열기·올리기·지우기 / 매니저 = 올리기만 (올린 뒤에도 못 엶)
 function filesDlg(id) {
   const r = FN.rows.find((x) => x.id === id); if (!r) return;
@@ -595,6 +637,8 @@ document.addEventListener("click", async (e) => {
   if (a === "own-add") return ownAdd(b.dataset.kind);
   if (a === "own-del") return ownDel(b.dataset.oid);
   if (a === "add") return addRow(b.dataset.kind, b.dataset.sec);
+  if (a === "step-new") return stepDlg(null);
+  if (a === "step") return stepDlg(FN.rows.find((x) => x.id === b.dataset.id));
   if (a === "del") return delRow(b.dataset.id);
   if (a === "plan-ok" || a === "plan-no") return planDo(b, a === "plan-ok");
   if (a === "plan-go") return V().querySelector("tr.fnplan")?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -615,7 +659,7 @@ document.addEventListener("change", (e) => {
   if (e.target.matches("#fnView select[data-f]")) { FN.f[e.target.dataset.f] = e.target.value; return render(); }
   if (e.target.matches("#fnView input[data-oid]")) return ownSave(e.target);
   if (e.target.id === "fnTeam") { FN.team = +e.target.value; FN.lastDel = null; try { localStorage.setItem("fn-team", FN.team); } catch {} FN.shell = ""; return FN.load(); }
-  if (e.target.matches("#fnView input[data-id], #fnView select[data-id]")) { saveCell(e.target); if (e.target.tagName === "SELECT") { e.target.className = `fnchip ${chip(e.target.dataset.k, e.target.value)}`; if (e.target.dataset.k === "결제수단") e.target.closest("tr")?.classList.toggle("fnstep", e.target.value === "스탭페이"); } }
+  if (e.target.matches("#fnView input[data-id], #fnView select[data-id]")) { saveCell(e.target); if (e.target.tagName === "SELECT") { e.target.className = `fnchip ${chip(e.target.dataset.k, e.target.value)}`; if (e.target.dataset.k === "결제수단") { e.target.closest("tr")?.classList.toggle("fnstep", e.target.value === "스탭페이"); const r = FN.rows.find((x) => x.id === e.target.dataset.id); if (e.target.value === "스탭페이" && r?.kind === "sale" && ["", "가입"].includes(String(r.vals.거래형태 ?? "").trim())) stepDlg(r); } } }
 });
 document.addEventListener("focusout", (e) => { if (e.target.dataset?.pend && e.target.matches("#fnView input[data-id], #fnView input[data-oid]")) { delete e.target.dataset.pend; e.target.dataset.oid ? ownSave(e.target) : saveCell(e.target); } });
 document.addEventListener("toggle", (e) => { if (e.target.matches?.("#fnView .fnhelp")) try { localStorage.setItem("fn-help", e.target.open ? "1" : "0"); } catch {} }, true);

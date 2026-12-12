@@ -49,7 +49,7 @@ function problems(r) {
   const out = need.filter((k) => empty(v[k])).map((k) => [k, "비었어요"]), ak = r.kind === "sale" ? "매출" : "금액";
   if (!empty(v[ak]) && toNum(v[ak]) === null) out.push([ak, "숫자만 적어요 (글자가 섞이면 합계에서 빠져요)"]); // 예: '228000(1/5)'
   else if (isRefund(r) && toNum(v[ak]) > 0) out.push([ak, "환불은 − 금액으로 (합계는 −로 셌어요)"]);
-  if (isStep(r) && String(v.날짜 ?? "") >= "2026-11-01" && !turnOf(v)) out.push(["코멘트", "스탭페이는 회차를 적어요 (예: 2/6 · 한 번에 다 결제면 1/1) — 그래야 다음 달에 자동으로 떠요"]); // 11월 줄부터 (지난 장부는 그대로)
+  if (stepNoTurn(r)) out.push(["코멘트", "스탭페이는 회차를 적어요 (예: 2/6 · 한 번에 다 결제면 1/1) — 매출 칸 [🔁 입력]으로 총액·개월을 적으면 자동으로 돼요"]);
   return out;
 }
 const missing = (r) => problems(r).map((x) => x[0]);
@@ -59,6 +59,15 @@ const isStep = (r) => r.kind === "sale" && String(r.vals.결제수단 ?? "").tri
 function turnOf(v) { // '2/6'·'A+(3/6)'·'스텝페이6개월 (3/6)' → { k, n, of, at, len } — 회차는 최대 12회(운영 최대 1/12) → '11/30'·'12/5' 같은 날짜는 건너뜀
   for (const k of ["멤버쉽", "코멘트"]) for (const m of String(v[k] ?? "").matchAll(/(\d{1,2})\s*\/\s*(\d{1,2})/g)) if (+m[1] >= 1 && +m[1] <= +m[2] && +m[2] <= 12) return { k, n: +m[1], of: +m[2], at: m.index, len: m[0].length };
   return null;
+}
+const stepNoTurn = (r) => isStep(r) && String(r.vals.날짜 ?? "") >= "2026-11-01" && !turnOf(r.vals); // 11월 줄부터 (지난 장부는 그대로)
+// 🔁 스탭페이 입력 창 (대표 12-12: 총액을 매출에 적고 회차를 안 적던 것) → 바꿀 칸. 매출 = 매달 받는 금액(기본 총액 ÷ 개월), 회차 n/N 은 있던 자리에서 바꾸고 없으면 코멘트 앞에
+function stepFill(vals, { total, months, turn = 1, pay = Math.round(total / months) }) {
+  const t = turnOf(vals), k = t ? t.k : "코멘트", s = String(vals[k] ?? ""), tag = `${turn}/${months}`;
+  const out = { 매출: pay, 할부개월: String(months), [k]: t ? s.slice(0, t.at) + tag + s.slice(t.at + t.len) : s.trim() ? `${tag}, ${s.trim()}` : tag };
+  if (empty(vals.결제상세)) out.결제상세 = `총 ${total.toLocaleString("ko-KR")}`;
+  if (empty(vals.거래형태)) out.거래형태 = "가입";
+  return out;
 }
 // 다음 달 같은 날 (사용자 11-30: 34일 뒤 대신) — 1/31 → 2/28 처럼 그 달에 없는 날은 마지막 날
 const nextDay = (d) => { const y = +d.slice(0, 4), m = +d.slice(5, 7), ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1; return `${ny}-${p2(nm)}-${p2(Math.min(+d.slice(8, 10), new Date(ny, nm, 0).getDate()))}`; };
@@ -132,5 +141,5 @@ function parseTsv(text) {
   return out;
 }
 const normCell = (h, v, month) => (h === "날짜" ? normDate(v, month) : NUMH.has(h) && v !== "" ? toNum(v) ?? v : v);
-window.FNC = { OWN_K, ownSum, ownCarry, isStep, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
+window.FNC = { OWN_K, ownSum, ownCarry, isStep, stepNoTurn, stepFill, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
 })();

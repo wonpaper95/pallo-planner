@@ -156,3 +156,11 @@ body:not(.fnv) #fnView { display: none; }
 #fnView .fnotbl td button:hover { opacity: 1; background: var(--hover); }
 @media (max-width: 900px) { #fnView .fnowngrid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { #fnView .fnowncards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 🔁 스탭페이 입력 (12-12) */
+#fnView .fngbar .fnstepnew { color: #2f6b1f; border-color: #6aa84f; background: #eef6ea; font-weight: 700; } #fnView .fngbar .fnstepnew + .btn { margin-left: 0; }
+[data-theme="dark"] #fnView .fngbar .fnstepnew { color: inherit; background: color-mix(in srgb, #6aa84f 25%, transparent); }
+.fndlg select { padding: 7px 9px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; }
+.fndlg input[name="total"], .fndlg input[name="pay"] { font-size: 16px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.fndlg .fnstepsum { background: #eef6ea; border: 1px solid #b6d7a8; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.7; margin: 4px 0 0; }
+[data-theme="dark"] .fndlg .fnstepsum { background: color-mix(in srgb, #6aa84f 18%, transparent); border-color: var(--line); }
+#fnStep label:not(.btn) { font-size: 14px; } #fnStep label small { font-size: 13px; } .fndlg .fnstepsum { word-break: keep-all; }
