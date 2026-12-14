@@ -475,7 +475,7 @@ function editDlg(r, kind) {
   const langs = LD.rows.some((x) => LDC.langOf(x.slot)); // 다른 언어 반이 있는 지점만 언어 칸
   const d = dlg(`<form method="dialog" class="ldform"><h2>${add ? `${kl} 추가` : `${kl} 고치기${isSub(r) ? " · ⬆️ 팀에 넣으려면 구분을 리더로" : ""}`}</h2>
     <label>구분<select name="kind">${KINDS.map(([k, l]) => `<option value="${k}" ${(r?.kind ?? "leader") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    ${langs ? `<label class="so">언어<select name="lang">${["", "일본어", "중국어", "스페인어"].map((x) => `<option value="${x}" ${LDC.langOf(r?.slot) === x ? "selected" : ""}>${x || "영어 · 없음"}</option>`).join("")}</select></label>` : ""}
+    ${langs ? `<label class="so">언어<select name="lang">${["", "일본어", "중국어", "스페인어", "한국어"].map((x) => `<option value="${x}" ${LDC.langOf(r?.slot) === x ? "selected" : ""}>${x || "영어 · 없음"}</option>`).join("")}</select></label>` : ""}
     <label>반 · 요일<select name="grp">${LDC.GRPS.map((g) => `<option ${r?.grp === g ? "selected" : ""}>${g}</option>`).join("")}<option value="" ${r && !r.grp ? "selected" : ""}>없음 (요일 무관 · 블로그스텝 등)</option></select></label>
     <label>시간대 · 업무<span class="slotpick"><select name="slotSel"></select><input name="slotOwn" placeholder="직접 입력 (예: 9PM · 블로그스텝)" maxlength="20" class="hidden"></span></label>
     ${F.map(([k, l]) => k === "start_day" ? `<label class="lo">${l}<input type="date" name="start_day" value="${LDC.parseDay(r?.start_day) ?? ""}"></label>`

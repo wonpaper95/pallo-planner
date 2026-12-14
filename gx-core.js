@@ -16,7 +16,7 @@
     const by = {};
     for (const { grp, slot } of rows || []) {
       const t = norm(slot || "");
-      if (!(grp in GRP) || /일본어|중국어/.test(t) || !/^(\d{1,2}(:\d{2})?(AM|PM)|오전|오후|저녁)$/.test(t)) continue;
+      if (!(grp in GRP) || /일본어|중국어|스페인어|한국어/.test(t) || !/^(\d{1,2}(:\d{2})?(AM|PM)|오전|오후|저녁)$/.test(t)) continue;
       (by[grp] ??= new Set()).add(t);
     }
     return Object.keys(GRP).flatMap((g) => { const ts = [...(by[g] ?? [])], exact = ts.filter((t) => /\d/.test(t)); return (exact.length ? exact : ts).sort((a, b) => mins(a) - mins(b)).map((t) => `${g} ${t}`); });
