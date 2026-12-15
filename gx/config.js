@@ -2,7 +2,7 @@
 // localhost 로 열면 로컬 Supabase, 그 외엔 운영. 지점 id 는 DB 에 저장되고 링크(?b=id)에 쓰임 — 플래너 지점 이름 짝은 ../gx.js BR
 window.CONFIG = Object.assign(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
   ? { SUPABASE_URL: "http://127.0.0.1:54321", SUPABASE_ANON_KEY: "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH" }
-  : { SUPABASE_URL: "https://aiqrchgwrfrmscstlsmv.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_7Ow6aJe56IBVpgJAgp2Bsg_RPtA6X0y" }, {
+  : { SUPABASE_URL: "https://macmini.tail3ae42c.ts.net", SUPABASE_ANON_KEY: "sb_publishable_7Q5o3-FwoYetpWQG0gQ4Wx_5uAxQBki" } // 12-15 맥미니 직접 설치로 이전 (옛 supabase.co 는 전송량 초과로 막힘), {
   INSTAGRAM_HANDLE: { "daegu-jpcn": "pallo_daegu_jpch", ulsan: "pallo_ulsan" }[new URLSearchParams(location.search).get("b")] || "pallo_daegu_dsr", // 링크 지점(?b=) 인스타, 없으면 대구 영어점
   BRANCHES: [
     { id: "daegu-en",   en: "Daegu · English (Dongseong-ro)",   ko: "대구 영어점" },
