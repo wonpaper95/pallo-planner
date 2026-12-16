@@ -4,7 +4,8 @@
 // 표에는 아직 진행 중인 지원자만 남아 약 한 달치뿐이다(10-30 동성로: 243명, 가장 오래된 10/05). 위쪽 '이전 달' 버튼은 데이터 보드 숫자만 바꾸고 표는 그대로라 더 옛 리드는 못 읽는다.
 // 사용: javascript_tool 한 번의 실행은 45초에서 끊기므로 백그라운드로 돌린다.
 //   1) 이 파일 내용 + `window.__mkLast = null; __mkJeonsan("2026-09-28").then((r) => (window.__mkLast = r));`
-//   2) 10초쯤 간격으로 `window.__mkLast` 를 확인 → 끝나면 `count`·`byStatus`·`unverified` 를 확인하고 __mkPack 으로 받아 push-leads.mjs 에 넘긴다.
+//   2) `for (let i = 0; i < 35 && !window.__mkLast; i++) await new Promise((r) => setTimeout(r, 1000)); window.__mkLast ? … : "running"` 를 되풀이해 기다린다
+//      (짧게 묻고 나오면 뒤로 간 탭의 타이머가 느려져 한 명에 3~15초 걸린다) → 끝나면 `count`·`byStatus`·`unverified` 를 확인하고 __mkPack 으로 받아 push-leads.mjs 에 넘긴다.
 // 전산 상태 필터는 스니펫이 "전체"로 바꾼다. "등록"은 상세 창의 '이미 등록된 회원'(= 멤버 명단에 같은 이름·번호)이 1명 이상일 때 (기존 회원이 다시 지원해도 1이 될 수 있음).
 // "방문완"은 등록이 아니고 상세 창 '예약 상태'에서 방문완 버튼이 눌려(aria-pressed) 있을 때 — 실제로 온 사람 (대표 확인 10-30).
 // 상세 창은 행을 누른 뒤 그 창의 '지원 시간'이 이 행과 같아질 때까지(최대 4초) 기다려 확인한다. 끝내 안 맞으면 등록 판정 없이 표의 상태를 쓰고 unverified 로 센다.
@@ -22,9 +23,10 @@ async function __mkJeonsan(cutoff, { maxPages = 40, settle = 300 } = {}) {
   const RSV = ["예약", "방문예정", "방문완", "변경중", "변경완", "불참", "부재"]; // 상세 창 '예약 상태' 버튼
   const TIME = /(\d{4})\.(\d{2})\.(\d{2})\s+(\d{2}):(\d{2})/;
   const stamp = (t) => { const x = (t || "").match(TIME); return x ? x.slice(1).join("") : null; };
+  // 표의 코멘트 칸에 같은 글이 있을 수 있어(12-16 확인) 표 안은 뺀다.
   // 상세 창: '이미 등록된 회원' 글상자에서 위로 올라가며 '지원 시간'이 들어 있고 표는 없는 가장 가까운 묶음
   const panel = () => {
-    const box = [...document.querySelectorAll("*")].find((e) => e.children.length < 6 && /이미 등록된 회원/.test(e.innerText || "") && (e.innerText || "").length < 200);
+    const box = [...document.querySelectorAll("*")].find((e) => !e.closest("table") && e.children.length < 6 && /이미 등록된 회원/.test(e.innerText || "") && (e.innerText || "").length < 200);
     if (!box) return null;
     let a = box;
     for (let i = 0; i < 8 && a; i++, a = a.parentElement) if (a.querySelector("table")) return null; else if (/지원 시간/.test(a.innerText || "")) return { box, at: stamp((a.innerText || "").split("지원 시간")[1]) };
@@ -32,16 +34,17 @@ async function __mkJeonsan(cutoff, { maxPages = 40, settle = 300 } = {}) {
   };
   const firstTime = () => document.querySelector("table tbody tr")?.querySelectorAll("td")[ix("지원 시간")]?.innerText;
   while (!stop && pages++ < maxPages) {
-    const rows = [...document.querySelectorAll("table tbody tr")];
-    for (const r of rows) {
+    const live = (k) => document.querySelectorAll("table tbody tr")[k]; // 표가 다시 그려지면 잡아 둔 행은 클릭이 안 먹는다 → 매번 지금 행을 찾는다
+    for (let k = 0, r; (r = live(k)); k++) {
       const td = r.querySelectorAll("td"), cell = (n) => td[ix(n)]?.innerText.trim() ?? "";
       const m = cell("지원 시간").match(/(\d{4})\.(\d{2})\.(\d{2})\s+(\d{2}):(\d{2})/);
       if (!m) continue;
       const date = `${m[1]}-${m[2]}-${m[3]}`;
       if (date < cutoff) { stop = true; break; }
-      td[ix("상태")].click(); await sleep(settle);
+      const open = () => { const q = live(k)?.querySelectorAll("td"); if (q?.[ix("지원 시간")]?.innerText.trim() === cell("지원 시간")) q[ix("상태")].click(); };
+      open(); await sleep(settle);
       let p = null;
-      for (let i = 0; i < 27; i++) { p = panel(); if (p?.at && p.at === stamp(m[0])) break; p = null; await sleep(150); }
+      for (let i = 0; i < 27; i++) { p = panel(); if (p?.at && p.at === stamp(m[0])) break; p = null; if (i === 9 || i === 18) open(); await sleep(150); }
       const reg = p ? +((p.box.innerText || "").match(/(\d+)\s*명/)?.[1] ?? 0) : null;
       if (!p) unverified++;
       // 예약 상태 칸은 상세 창보다 늦게 뜰 수 있어 '예약 확정' 행은 조금 더 기다린다
