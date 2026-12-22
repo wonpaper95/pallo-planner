@@ -215,6 +215,7 @@ body.is-admin #assignbox { display: block; }
 .row { display: grid; grid-template-columns: var(--gw, 18px) 24px minmax(0, 1fr) auto var(--sw, 28px) 28px; align-items: start; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .grip { cursor: grab; color: var(--sub); opacity: .3; font-size: 15px; line-height: 24px; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; }
 .row:hover .grip { opacity: 1; }
+.row.unsaved .tw::after { content: "⚠️ 저장 안 됨 — 칸을 눌렀다 나가면 다시 저장해요"; flex: 1 0 100%; font-size: 13px; color: #c2410c; }
 .meta { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 .tm { font-size: 13px; padding: 1px 8px; border-radius: 6px; white-space: nowrap; border: 1px solid var(--line); color: var(--sub); font-variant-numeric: tabular-nums; }
 .tm b { font-weight: 600; color: var(--text); }
@@ -1063,8 +1064,11 @@ $("#pwForm").onsubmit = async (e) => {
 $("#outBtn").onclick = async () => { try { localStorage.removeItem("jo-token"); } catch {} await sb.auth.signOut({ scope: "local" }); location.replace(location.pathname); }; // reload 면 주소창 ?jo= 로 조교 재로그인됨
 
 // ── 불러오기 ──
+// ✏️ 할 일 칸에 적는 중이거나 아직 저장 안 된 새 줄(id 음수)이 있으면 화면을 새로 그리지 않음 — 적던 글이 날아감. dirty 로 남겨 두면 다 적은 뒤(focusout) 다시 부름
+const typing = () => !!document.activeElement?.matches("#days textarea");
+let tasksWk = null; // 지금 tasks 가 어느 주 것인지 (다른 주로 넘길 때는 안 미룸)
 async function loadAll(scrollToday) {
-  const sun = W.add(monday, 6);
+  const wk = monday, sun = W.add(monday, 6);
   const weeks = W.weeksOf(year);
   const [t, d, s, m, tt, rp] = await Promise.all([
     sb.from("tasks").select("*").eq("user_id", uid()).gte("day", monday).lte("day", sun).order("sort").order("id"),
@@ -1077,7 +1081,8 @@ async function loadAll(scrollToday) {
   ]);
   if (fail(t.error || d.error || s.error || m.error || tt.error)) return;
   if (rp.error) console.warn("📥 보고 받을 일 못 불러옴(0105 전?)", rp.error.message); // 칸 생기기 전에도 주간 탭은 떠야 함
-  tasks = t.data; dues = d.data; musts = m.data; reps = rp.data ?? []; teamTasks = inTeam(tt.data);
+  if (tasksWk === wk && (typing() || tasks.some((x) => x.id < 0))) { dirty = true; return; }
+  tasksWk = wk; tasks = t.data; dues = d.data; musts = m.data; reps = rp.data ?? []; teamTasks = inTeam(tt.data);
   loadRoutine();
   renderWeeks(Object.fromEntries(s.data.map((x) => [x.start, x])));
   renderWeek();
@@ -2123,7 +2128,7 @@ async function toggleTeamTask(id, done) {
   view === "team" ? loadTeam() : loadAll();
 }
 function rowHtml(t) {
-  return `<div class="row ${t.done ? "done" : ""} ${t.must_do ? "hot" : t.important ? "imp" : t.report ? "rep" : ""} ${t.doing && !t.done ? "doing" : ""} ${W.inFocus(t.start_time, focusOf()) ? "focus" : ""}" data-id="${t.id}">
+  return `<div class="row ${t.done ? "done" : ""} ${t.must_do ? "hot" : t.important ? "imp" : t.report ? "rep" : ""} ${t.doing && !t.done ? "doing" : ""} ${W.inFocus(t.start_time, focusOf()) ? "focus" : ""} ${t.unsaved ? "unsaved" : ""}" data-id="${t.id}">
     <span class="grip" aria-label="끌어서 다른 날로 옮기기" title="끌어서 옮기기">⠿</span>
     <input type="checkbox" ${t.done ? "checked" : ""} aria-label="완료">
     <div class="tw">${stBadge(t)}<textarea rows="1" placeholder="할 일 입력" ${assignedToMe(t) ? "readonly" : ""}>${esc(t.title)}</textarea></div>
@@ -2143,6 +2148,7 @@ function estText(list) {
   return !total ? "" : `⏳ ${left && left < total ? `남은 ${minLabel(left)} / 총 ${minLabel(total)}` : `총 ${minLabel(total)}`}`;
 }
 function renderWeek() {
+  if (typing()) { dirty = true; return; }
   const wk = W.isoWeek(monday);
   $("#wkTitle").textContent = `Week ${String(wk.week).padStart(2, "0")}`;
   $("#wkRange").textContent = `${monday.replaceAll("-", "/")} → ${W.add(monday, 6).replaceAll("-", "/")}`;
@@ -2214,6 +2220,7 @@ function grow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight 
 
 // ── 저장 ──
 async function save(id, patch) {
+  if (id < 0) { const n = tasks.find((t) => t.id === id); await n?.saving; if (!(n?.id > 0)) return; id = n.id; } // 방금 적은 새 줄: 저장이 끝나 진짜 번호가 생긴 뒤에
   const { data, error } = await sb.from("tasks").update(patch).eq("id", id).select().single();
   if (fail(error)) return;
   Object.assign(tasks.find((t) => t.id === id) ?? {}, data);
@@ -2231,16 +2238,25 @@ async function save(id, patch) {
 }
 const taskOf = (el) => tasks.find((t) => t.id == el.closest(".row").dataset.id);
 
+let newId = 0; // 아직 저장 안 된 새 줄의 임시 번호 (-1, -2, …)
+async function saveNew(t, title) { // 새 줄 저장. 실패하면 줄과 글을 그대로 두고 '저장 안 됨' 표시 → 그 칸을 눌렀다 나가면 다시 저장
+  const tmp = t.id, row = () => document.querySelector(`#days .row[data-id="${tmp}"]`); t.title = title;
+  const { data, error } = await sb.from("tasks").insert({ day: t.day, title }).select().single();
+  delete t.saving; t.unsaved = !!error; row()?.classList.toggle("unsaved", t.unsaved);
+  if (fail(error)) return;
+  const r = row(); if (r) r.dataset.id = data.id;
+  Object.assign(t, data);
+}
 $("#days").addEventListener("click", async (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
-  if (act === "add") {
-    const day = e.target.closest(".day").dataset.day;
-    const { data, error } = await sb.from("tasks").insert({ day }).select().single();
-    if (fail(error)) return;
-    tasks.push(data);
-    e.target.closest(".day").querySelector(".rows").insertAdjacentHTML("beforeend", rowHtml(data));
-    e.target.closest(".day").querySelector(".row:last-child textarea").focus();
+  if (act === "add") { // ⚡ 누르자마자 줄이 보이고(서버를 안 기다림) 저장은 다 적고 나갈 때(saveNew) — 대표 12-22
+    if (previewUser) return toast("👀 매니저 화면 보기 중엔 보기만 돼요");
+    const day = e.target.closest(".day"), t = { id: --newId, day: day.dataset.day, title: "", note: "", sort: Date.now() / 1000 };
+    tasks.push(t);
+    day.querySelector(".rows").insertAdjacentHTML("beforeend", rowHtml(t));
+    return day.querySelector(".row:last-child textarea").focus();
   }
+  if (act && act !== "brief") { const n = taskOf(e.target); if (n?.saving) await n.saving; if (n?.id < 0) return; } // 방금 적은 새 줄: 저장이 끝난 뒤에
   if (act === "open") openSheet(taskOf(e.target));
   if (act === "dl") { const b = e.target.closest("[data-act]"); popFor?.t?.id === taskOf(b).id && popFor.kind === "dl" ? closePop() : openPop(b, taskOf(b), "dl"); }
   if (act === "brief") return briefClick(e.target.closest(".day").dataset.day);
@@ -2263,11 +2279,14 @@ $("#days").addEventListener("keydown", (e) => {
 });
 $("#days").addEventListener("focusout", async (e) => {
   if (e.target.tagName !== "TEXTAREA") return;
-  const t = taskOf(e.target), title = e.target.value.trim();
+  const t = taskOf(e.target), title = e.target.value.trim(); if (!t) return;
+  if (t.saving) await t.saving; // 새 줄이 저장되는 사이에 또 고침
   if (!title && !t.deadline && !t.note) { // 빈 줄은 남기지 않음
-    await sb.from("tasks").delete().eq("id", t.id);
-    tasks = tasks.filter((x) => x !== t); e.target.closest(".row").remove();
-  } else if (title !== t.title) await save(t.id, { title });
+    if (t.id > 0) await sb.from("tasks").delete().eq("id", t.id);
+    else { await new Promise((ok) => setTimeout(ok, 200)); if (document.activeElement === e.target) return; } // 바로 지우면 아래 '+ 새로 만들기'가 밀려 올라가 그 클릭이 빗나감 · 다른 앱에 갔다 오면 그대로 둠
+    tasks = tasks.filter((x) => x !== t); document.querySelector(`#days .row[data-id="${t.id}"]`)?.remove();
+  } else if (t.id < 0) await (t.saving = saveNew(t, title));
+  else if (title !== t.title) await save(t.id, { title });
   if (dirty) { dirty = false; softReload(); }
 });
 async function bumpStats() { // 주 목록 % 만 다시
