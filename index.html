@@ -8,6 +8,7 @@
 <meta name="app-version" content="202612222130">
 <meta name="theme-color" content="#0b0a14" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f3f1f9" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://macmini.tail3ae42c.ts.net" crossorigin> <!-- 운영 서버와 미리 연결(처음 연결만 0.3~0.9초). 서버 주소를 바꾸면 config.js 와 같이 -->
 <script src="theme.js?v=202612222130"></script>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -850,29 +851,38 @@ let myRole = "manager", myPhone = "", myName = "", kakaoMe = false, kakaoSender 
 const uid = () => previewUser ?? me.id; // 할 일·브리핑·통계는 이 사람 기준
 const inTeam = (list) => previewTeam ? list.filter((x) => x.team_id === previewTeam) : list; // 미리보기: 그 팀 것만
 const KAKAO = false; // 카톡 알림톡(솔라피) 켜면 true → 번호 칸·팀 탭 📱 표시 (10-21: 폰 푸시로 운영 결정)
+function roleUi() { // 역할에 맞는 배치 (⚡ 지난번 화면 먼저에서도 씀)
+  document.body.classList.toggle("is-admin", myRole === "admin");
+  const nx = $(myRole === "admin" ? "#weekCal" : "#simbox"); if (nx.previousElementSibling !== $("#days")) nx.before($("#days")); // 매니저: 체크리스트 한 줄 → 하루 일정 → 시뮬레이션 순. 이미 제자리면 안 옮김(옮기면 적던 칸의 커서가 풀림)
+  document.body.classList.toggle("is-assist", myRole === "assistant"); // 🧑‍🎓 조교: 탭 4개만 (서버에서도 막힘, 조교 가이드는 DB 없음)
+  document.body.classList.toggle("is-jpcn", !!jpcnTeam);
+  applyPrefs(); // 역할마다 보이는 탭 수가 달라서 두 줄 칸 수 다시 + 📥 보고 받기 기본값(대표만 켜짐)
+}
+let offline = false; // 여는 동안 끊긴 적 있음 → 할 일도 다시 부름
 async function loadProfile() {
-  let { data } = await sb.from("profiles").select("name, role, phone, temp_pw").eq("user_id", me.id).maybeSingle();
-  if (!data) { await pickName(); ({ data } = await sb.from("profiles").select("name, role, phone, temp_pw").eq("user_id", me.id).single()); }
+  const prof = () => sb.from("profiles").select("name, role, phone, temp_pw").eq("user_id", me.id).maybeSingle();
+  const ask = () => Promise.all([prof(), sb.from("teams").select("*").order("sort"), sb.rpc("my_team")]), cut = (rs) => rs.some((r) => r.error && (!r.status || r.status >= 500));
+  let rs = await ask();
+  for (offline = cut(rs); cut(rs); rs = await ask()) await new Promise((ok) => setTimeout(ok, 3000)); // 인터넷이 끊겼으면 붙을 때까지 다시 물음 (전엔 이름이 없는 줄 알고 이름 묻는 창이 떴음)
+  let [{ data }, tm, mt] = rs; // ⚡ 한꺼번에 — 하나씩 답을 기다리면 왕복 시간이 그대로 곱해짐
+  if (!data) { await pickName(); [{ data }, mt] = await Promise.all([prof(), sb.rpc("my_team")]); }
   if (data.temp_pw) openPwDlg(true);
   isBoss = data.role === "admin";
   try { previewTeam = isBoss ? +localStorage.getItem("planner-preview") || null : null; previewUser = isBoss ? localStorage.getItem("planner-preview-user") || null : null; } catch {}
   if (previewUser) { const { data: pu } = await sb.from("profiles").select("name, team_id").eq("user_id", previewUser).maybeSingle(); if (pu) { previewTeam = pu.team_id; previewName = pu.name; } else previewUser = null; }
   myRole = previewTeam || previewUser ? "manager" : data.role; myPhone = data.phone ?? ""; myName = data.name; $("#me").textContent = `${data.name} · ${me.email}`;
-  document.body.classList.toggle("is-admin", myRole === "admin");
-  if (myRole === "admin") $("#weekCal").before($("#days")); else $("#simbox").before($("#days")); // 매니저: 체크리스트 한 줄 → 하루 일정 → 시뮬레이션 순
-  document.body.classList.toggle("is-assist", myRole === "assistant"); // 🧑‍🎓 조교: 탭 4개만 (서버에서도 막힘, 조교 가이드는 DB 없음)
-  applyPrefs(); // 역할마다 보이는 탭 수가 달라서 두 줄 칸 수 다시 + 📥 보고 받기 기본값(대표만 켜짐)
+  roleUi();
   if (myRole === "assistant") joHome(); // 🧑‍🎓 아이폰 홈 화면 앱도 조교 링크로 열리게
   if (myRole === "admin") loadAssigned();
-  if (isBoss) teams = (await sb.from("teams").select("*").order("sort")).data ?? [];
+  if (isBoss) teams = tm.data ?? [];
   // 🔗 연동 오류 탭: 대구일중점 사람(매니저·조교)과 대표만 (미리보기는 그 지점 기준, 서버 규칙은 DB 0095·0096)
-  const leIs = (n) => /일중|일본어|중국어/.test(n ?? ""), leT = previewTeam ?? (isBoss ? teams.find((t) => leIs(t.name))?.id : (await sb.rpc(myRole === "assistant" ? "assistant_team" : "my_team")).data) ?? null;
-  jpcnTeam = leT && leIs(teams.find((t) => t.id === leT)?.name ?? (await sb.from("teams").select("name").eq("id", leT).maybeSingle()).data?.name) ? leT : null;
+  const leIs = (n) => /일중|일본어|중국어/.test(n ?? ""), leT = previewTeam ?? (isBoss ? teams.find((t) => leIs(t.name))?.id : myRole === "assistant" ? (await sb.rpc("assistant_team")).data : mt.data) ?? null;
+  jpcnTeam = leT && leIs((tm.data ?? []).find((t) => t.id === leT)?.name ?? (await sb.from("teams").select("name").eq("id", leT).maybeSingle()).data?.name) ? leT : null;
   document.body.classList.toggle("is-jpcn", !!jpcnTeam); tabCols();
   if (view === "le" && !jpcnTeam) setView("week"); // 다른 지점 미리보기로 바꿨을 때 빈 화면 방지
   if (isBoss) loadFeedback(); // 🐞 처리 전 개수 배지
   if (myRole !== "assistant") loadUpdates(); // 📣 새 업데이트 소식 배너
-  if (isBoss) { const k = (await sb.rpc("kakao_status")).data?.[0]; kakaoMe = !!k?.me; kakaoSender = k?.sender ? (k.receiver || "연결됨") : null; } // 💬 카톡 연결 상태
+  if (isBoss) sb.rpc("kakao_status").then(({ data }) => { const k = data?.[0]; kakaoMe = !!k?.me; kakaoSender = k?.sender ? (k.receiver || "연결됨") : null; }); // 💬 카톡 연결 상태 (⚙️ 에서만 보여서 안 기다림)
   $("#previewBar").classList.toggle("hidden", !previewTeam && !previewUser);
   if (previewUser) $("#previewBar").textContent = `👀 ${previewName}(${teams.find((x) => x.id === previewTeam)?.name ?? "지점 없음"}) 화면 그대로 보는 중 · 끄기`;
   else if (previewTeam) $("#previewBar").textContent = `👀 ${teams.find((x) => x.id === previewTeam)?.name ?? ""} 매니저 화면 미리보기 · 끄기`;
@@ -951,8 +961,34 @@ function joScreen(state, msg = "") {
   d.innerHTML = state === "busy" ? `<div><div style="font-size:40px">🧑‍🎓</div><h2 style="margin:8px 0">조교 화면 여는 중…</h2><p class="mut">잠시만요</p></div>`
     : `<div><div style="font-size:40px">🧑‍🎓</div><h2 style="margin:8px 0">조교 화면을 열지 못했어요</h2><p class="mut" style="max-width:320px;line-height:1.6">${esc(msg)}</p>${state === "gone" ? "" : `<button class="btn" onclick="location.reload()" style="margin-top:12px">다시 시도</button>`}</div>`;
 }
+// ── ⚡ 지난번 화면 먼저 (대표 12-22 "처음 열 때 느려"): 로그인 확인·서버 답을 기다리지 않고, 이 기기에 저장해 둔 이번 주 할 일·달력을 바로 그림 → 뒤에서 새로 받아 달라진 곳만 다시 그림.
+// 같은 계정 것만. 조교·매니저 화면 보기는 안 함. 로그아웃하면 지움
+const SNAP = "planner-snap";
+const snapDrop = () => { try { localStorage.removeItem(SNAP); } catch {} };
+function snapSave() {
+  const wk = W.monday(today()), c0 = calOf(wk);
+  if (!me || myRole === "assistant" || previewTeam || previewUser || tasksWk !== wk || cal?.y !== c0.y || cal.m !== c0.m) return;
+  try { localStorage.setItem(SNAP, JSON.stringify({ u: me.id, wk, role: myRole, boss: isBoss, name: myName, jpcn: jpcnTeam, teams, dues, musts, reps, teamTasks, weekStats, cal, calTasks, tasks: tasks.filter((t) => t.id > 0) })); } catch { snapDrop(); }
+}
+function snapPaint() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SNAP) ?? "null"), u = s && JSON.parse(localStorage.getItem(sb.auth.storageKey) ?? "null")?.user;
+    if (!s || s.u !== u?.id || location.search || localStorage.getItem("planner-preview") || localStorage.getItem("planner-preview-user")) return false;
+    if (s.wk !== monday) { // 새 주 첫 열기(월요일 아침): 저장해 둔 달력에 있는 이번 주 할 일로 그림. 달력 밖이면 안 함
+      if (monday < s.wk || W.add(monday, 6) > calTo(s.cal)) return false;
+      Object.assign(s, { wk: monday, teamTasks: [], cal: calOf(monday), tasks: s.calTasks.filter((t) => t.day >= monday && t.day <= W.add(monday, 6)) });
+    }
+    me = u; myRole = s.role; isBoss = s.boss; myName = s.name; jpcnTeam = s.jpcn; tasksWk = s.wk;
+    ({ teams, tasks, dues, musts, reps, teamTasks, weekStats, cal, calTasks } = s);
+    $("#me").textContent = `${myName} · ${me.email}`; $("#auth").classList.add("hidden"); $("#app").classList.remove("hidden");
+    roleUi(); drawChanged(); toToday();
+    return true;
+  } catch (e) { console.warn("지난번 화면을 못 그림", e); snapDrop(); return false; }
+}
+addEventListener("pagehide", snapSave); document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && snapSave()); // 방금 체크한 것까지
+const toToday = () => document.getElementById("d-" + today())?.scrollIntoView({ block: "start" });
 async function boot() {
-  const jo = new URLSearchParams(location.search).get("jo");
+  const painted = snapPaint(), jo = new URLSearchParams(location.search).get("jo");
   let joFail = null; // 조교 링크로 못 들어갔으면 로그인 칸 대신 안내
   if (jo) {
     const cur = (await sb.auth.getSession()).data.session;
@@ -971,20 +1007,22 @@ async function boot() {
   }
   if (joFail) return joScreen(joFail.gone ? "gone" : "retry", joFail.gone ? joFail.message : "인터넷 연결이 불안정해요. [다시 시도]를 눌러 주세요"); // 조교는 로그인 칸을 안 봄
   joScreen(false);
-  const { data: { session } } = await sb.auth.getSession();
+  let { data: { session }, error } = await sb.auth.getSession();
+  while (painted && !session && error?.name === "AuthRetryableFetchError") { await new Promise((ok) => setTimeout(ok, 3000)); ({ data: { session }, error } = await sb.auth.getSession()); } // 연결이 약해 로그인 연장을 못 한 것뿐 → 로그인 칸을 띄우지 않고 다시
   me = session?.user ?? null;
   $("#auth").classList.toggle("hidden", !!me);
   $("#app").classList.toggle("hidden", !me);
   if (!me) return;
-  $("#me").textContent = me.email;
-  applyPrefs();
+  if (!painted) { $("#me").textContent = me.email; applyPrefs(); }
+  const role0 = myRole; let all = painted ? loadAll() : null; // 지난번 역할을 아니까 이름·역할 확인과 같이 부름
   await loadProfile();
   urlTeam(); // 🔗 #fn/ulsan 으로 열었으면 그 지점부터
   if (myRole === "assistant") return setView(JO_VIEWS.includes(view) ? view : "ld"); // 🧑‍🎓 조교: 할 일·고정업무 등은 안 불러옴
   const rpInit = window.RP?.init(); // 📝 리포트: 대상자만 탭 + 오늘 쓸 것 배지 (뒤 단계가 늦어도 먼저)
   window.DUTY?.init(); // 🌳 업무분장: 대표이거나 매니저에게 공개됐을 때만 탭
   window.BRAIN?.init(); // 🧠 뇌: 대표에게만, DB 표가 있을 때만 탭
-  await loadAll(true);
+  if (!all || offline || myRole !== role0) all = loadAll(!painted);
+  if (view === "week" || view === "month") await all; // 다른 탭은 할 일을 기다리지 않고 바로 불러옴
   window.SD?.load(); // 🌱 언젠가 할 일
   if (view === "team") loadTeam(); // 팀 탭에서 새로고침했을 때
   if (view === "sales") window.SL?.load();
@@ -1067,30 +1105,44 @@ $("#outBtn").onclick = async () => { try { localStorage.removeItem("jo-token"); 
 // ✏️ 할 일 칸에 적는 중이거나 아직 저장 안 된 새 줄(id 음수)이 있으면 화면을 새로 그리지 않음 — 적던 글이 날아감. dirty 로 남겨 두면 다 적은 뒤(focusout) 다시 부름
 const typing = () => !!document.activeElement?.matches("#days textarea");
 let tasksWk = null; // 지금 tasks 가 어느 주 것인지 (다른 주로 넘길 때는 안 미룸)
-async function loadAll(scrollToday) {
-  const wk = monday, sun = W.add(monday, 6);
-  const weeks = W.weeksOf(year);
-  const [t, d, s, m, tt, rp] = await Promise.all([
-    sb.from("tasks").select("*").eq("user_id", uid()).gte("day", monday).lte("day", sun).order("sort").order("id"),
+const calOf = (mon) => { const thu = W.parse(W.add(mon, 3)); return { y: thu.getFullYear(), m: thu.getMonth() + 1, wk: mon }; }; // 주가 걸친 달은 목요일 기준
+// 화면에 그려 둔 내용과 다를 때만 다시 그림 — 창으로 돌아올 때마다 통째로 다시 그려 버벅이고 스크롤이 튀던 것
+let weekStats = {}, shown = { week: null, weeks: null, cal: null };
+const keyOf = { // W.due: 내용이 그대로여도 데드라인이 지나면 "지남"으로 바뀌게
+  week: () => JSON.stringify([[...tasks, ...dues].map((t) => t.deadline && W.due(t.deadline)), today(), monday, tasks, teamTasks, dues, musts, reps, DAYS.map((_, i) => briefs[W.add(monday, i)]?.data?.created_at)]),
+  weeks: () => JSON.stringify([today(), monday, year, weekStats]),
+  cal: () => JSON.stringify([calTasks.map((t) => t.deadline && W.due(t.deadline).cls), today(), cal, calTasks]),
+};
+function drawChanged() { if (keyOf.weeks() !== shown.weeks) renderWeeks(weekStats); if (keyOf.week() !== shown.week) renderWeek(); if (keyOf.cal() !== shown.cal) renderCal(); }
+let loadSeq = 0, loadP = null, wantToday = false, saveTick = 0; // saveTick: 할 일 저장의 시작·끝마다 +1
+function loadAll(scrollToday) { wantToday ||= scrollToday === true; return (loadP = loadWeek(++loadSeq)); }
+async function loadWeek(seq) {
+  const wk = monday, sun = W.add(wk, 6), weeks = W.weeksOf(year), tick = saveTick;
+  if (cal?.wk !== wk) cal = calOf(wk);
+  const calAt = cal;
+  const [t, d, s, m, tt, rp, br, ct] = await Promise.all([ // 달력·브리핑까지 한꺼번에 (전엔 차례로 불러 왕복이 세 번)
+    sb.from("tasks").select("*").eq("user_id", uid()).gte("day", wk).lte("day", sun).order("sort").order("id"),
     sb.from("tasks").select("id, day, title, deadline, deadline_log").eq("user_id", uid()).eq("done", false).not("deadline", "is", null)
-      .lte("deadline", new Date(Date.now() + 7 * 86400000).toISOString()).order("deadline").limit(30),
+      .lte("deadline", new Date(Math.ceil(Date.now() / 36e5) * 36e5 + 7 * 864e5).toISOString()).order("deadline").limit(30), // 시각은 한 시간 단위 — 주소가 매번 달라지면 브라우저가 사전 확인을 매번 다시 함
     sb.rpc("week_stats", { from_day: weeks[0], to_day: W.add(weeks.at(-1), 6), p_user: previewUser }),
     sb.from("tasks").select("id, day, title").eq("user_id", uid()).eq("must_do", true).eq("done", false).lte("day", today()).order("day").limit(30),
-    myRole === "admin" ? { data: [] } : sb.rpc("team_tasks_between", { p_from: monday, p_to: sun }),
+    myRole === "admin" ? { data: [] } : sb.rpc("team_tasks_between", { p_from: wk, p_to: sun }),
     sb.from("tasks").select("id, day, title, report, done").eq("user_id", uid()).eq("report", true).eq("done", false).order("day").limit(50),
+    sb.from("briefs").select("day, text, created_at").eq("user_id", uid()).gte("day", wk).lte("day", sun), // 🧠 보이는 주의 브리핑
+    calRows(calAt),
   ]);
+  if (seq !== loadSeq) return loadP; // 그사이 다른 주로 넘겼거나 더 새로 부름 → 그 결과를 씀
+  if (tick !== saveTick) return loadAll(); // 받는 사이에 체크·저장함 → 옛 내용으로 덮지 않게 다시
   if (fail(t.error || d.error || s.error || m.error || tt.error)) return;
   if (rp.error) console.warn("📥 보고 받을 일 못 불러옴(0105 전?)", rp.error.message); // 칸 생기기 전에도 주간 탭은 떠야 함
   if (tasksWk === wk && (typing() || tasks.some((x) => x.id < 0))) { dirty = true; return; }
   tasksWk = wk; tasks = t.data; dues = d.data; musts = m.data; reps = rp.data ?? []; teamTasks = inTeam(tt.data);
+  weekStats = Object.fromEntries(s.data.map((x) => [x.start, x]));
+  for (const r of br.data ?? []) bOf(r.day).data = r;
+  if (cal === calAt && !fail(ct.error)) calTasks = ct.data; // 받는 사이 다른 달로 넘겼으면 그 달 것을 둠
   loadRoutine();
-  renderWeeks(Object.fromEntries(s.data.map((x) => [x.start, x])));
-  renderWeek();
-  loadBrief(); // 보이는 주의 브리핑
-  const thu = W.parse(W.add(monday, 3)); // 주가 걸친 달은 목요일 기준
-  if (!cal || cal.wk !== monday) cal = { y: thu.getFullYear(), m: thu.getMonth() + 1, wk: monday };
-  await loadCal();
-  if (scrollToday) document.getElementById("d-" + today())?.scrollIntoView({ block: "start" });
+  drawChanged(); snapSave();
+  if (wantToday) { wantToday = false; toToday(); }
 }
 // ── 📌 고정업무: 대표가 정한 목록 중 오늘 요일·주차에 해당하는 것만, 순서대로 ──
 const DOW = ["일", "월", "화", "수", "목", "금", "토"];
@@ -1348,7 +1400,8 @@ async function loadFeedback() {
     return `<div class="fbi ${x.status}"><span>${x.kind === "bug" ? "🐞" : "💡"}</span><span class="b">${esc(x.body)}<span class="m">${isBoss ? `${esc(x.who ?? "")}${x.team ? `(${esc(x.team)})` : ""} · ` : ""}${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}</span>${x.photos?.length ? `<span class="fbimgs" data-fbph="${x.id}">${x.photos.map(() => `<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`).join("")}</span>` : ""}${x.reply ? `<span class="rp">📣 ${esc(x.reply)}</span>` : ""}</span>`
       + (isBoss ? `<span class="side"><button class="st ${x.status}" data-fb="${x.id}" data-st="${x.status === "new" ? "done" : "new"}" title="눌러서 바꾸기">${x.status === "new" ? "처리 전" : "✓ 처리완료"}</button><button class="up" data-upd="${x.id}" title="반영했다고 알리기">📣 반영 알림</button></span>`
         : `<span class="st ${x.status}">${x.reply ? "✓ 반영됨" : x.status === "new" ? "확인 중" : "✓ 처리완료"}</span>`) + `</div>`; }).join("");
-  const paths = data.flatMap((x) => x.photos ?? []); if (!paths.length) return; // 📷 첨부 사진: 서명 주소(1시간)로 보기 — 누르면 크게(새 탭)
+  const paths = data.flatMap((x) => x.photos ?? []); if (!paths.length || !$("#fbDlg").open) return; // ⚡ 사진은 신고 창을 열었을 때만 (전엔 앱 켤 때마다 수십 장을 받음)
+  // 📷 첨부 사진: 서명 주소(1시간)로 보기 — 누르면 크게(새 탭)
   const { data: urls, error: e2 } = await sb.storage.from("feedback-photos").createSignedUrls(paths, 3600); if (e2) return console.warn(e2);
   const at = new Map(urls.map((u) => [u.path, u.signedUrl]));
   for (const x of data) { const box = document.querySelector(`[data-fbph="${x.id}"]`); if (!box) continue;
@@ -1717,11 +1770,6 @@ function briefPanelHtml(day) {
   const at = new Date(b.data.created_at);
   return `<div class="briefText">${esc(b.data.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}<span class="at">${md(W.ymd(at))} ${pad(at.getHours())}:${pad(at.getMinutes())}에 받은 ${md(day)} 브리핑 · 날짜마다 한 번</span></div>`;
 }
-async function loadBrief() { // 보이는 주의 브리핑
-  const { data } = await sb.from("briefs").select("day, text, created_at").eq("user_id", uid()).gte("day", monday).lte("day", W.add(monday, 6));
-  for (const r of data ?? []) bOf(r.day).data = r;
-  renderWeek();
-}
 async function briefClick(day) {
   const b = bOf(day);
   if (b.data) { b.open = !b.open; return renderWeek(); }
@@ -1737,12 +1785,16 @@ async function briefClick(day) {
   b.data = data; b.open = true; renderWeek();
 }
 
-async function loadCal() {
-  const d1 = `${cal.y}-${String(cal.m).padStart(2, "0")}-01`, a = W.add(d1, -7), b = W.add(d1, 43); // 월·일요일 시작 칸 둘 다 덮음
-  const { data, error } = await sb.from("tasks").select("*").eq("user_id", uid())
+const cal1 = (c) => `${c.y}-${String(c.m).padStart(2, "0")}-01`, calTo = (c) => W.add(cal1(c), 43); // 월·일요일 시작 칸 둘 다 덮음
+function calRows(c) {
+  const a = W.add(cal1(c), -7), b = calTo(c);
+  return sb.from("tasks").select("*").eq("user_id", uid())
     .or(`and(day.gte.${a},day.lte.${b}),and(deadline.gte."${W.parse(a).toISOString()}",deadline.lt."${W.parse(b).toISOString()}")`)
     .order("sort").order("id").limit(2000);
-  if (fail(error)) return;
+}
+async function loadCal() { // ‹ › 로 달 넘기기
+  const c = cal, { data, error } = await calRows(c);
+  if (fail(error) || cal !== c) return; // 그사이 또 넘김
   calTasks = data;
   renderCal();
 }
@@ -1778,7 +1830,7 @@ function renderWeeks(stats) {
       const now = cur.year === year && cur.week === w ? " ●" : "";
       return `<button class="wk ${m === monday ? "on" : ""}" data-m="${m}"><b>Week ${String(w).padStart(2, "0")}${now}</b><small>${md(m)}–${md(W.add(m, 6))}${s?.total ? ` · ${pct}%` : ""}</small><div class="bar"><i style="width:${pct}%"></i></div></button>`;
     }).join("");
-  $("#weekList").querySelector(".on")?.scrollIntoView({ block: "nearest" });
+  $("#weekList").querySelector(".on")?.scrollIntoView({ block: "nearest" }); shown.weeks = keyOf.weeks();
 }
 
 // 월간 달력용으로 날짜별 할 일·데드라인 모으기
@@ -1789,7 +1841,7 @@ function renderCal() {
     if (t.deadline && !t.done) (dlByDay[W.ymd(new Date(t.deadline))] ??= []).push(t);
   }
   const hm = (iso) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
-  renderMonth(byDay, dlByDay, hm);
+  renderMonth(byDay, dlByDay, hm); shown.cal = keyOf.cal();
 }
 
 // 월간 보기: 일요일 시작, 칸마다 알약(할 일 보라 / ⏰데드라인 빨강·주황 / 완료 회색). 알약 = 상세, 빈 곳 = 그날 새 할 일
@@ -2123,7 +2175,7 @@ function teamRowHtml(k) {
 }
 async function toggleTeamTask(id, done) {
   const { error } = await sb.rpc("set_team_task_done", { p_id: id, p_done: done });
-  if (fail(error)) return;
+  if (fail(error)) return void (shown.week = null);
   toast(done ? "👥 팀 업무 완료! 팀원 화면에도 완료로 보여요" : "완료를 취소했어요");
   view === "team" ? loadTeam() : loadAll();
 }
@@ -2166,7 +2218,7 @@ function renderWeek() {
   }).join("");
   document.querySelectorAll(".row textarea").forEach(grow);
   renderFocus();
-  renderDue();
+  renderDue(); shown.week = keyOf.week();
 }
 // 🎯 내 몰입 시간: 계정(prefs.focus)에 저장 → 폰·노트북 같이. 요일마다 칩 + 그 시간에 시작하는 일은 초록
 // 저장 모양: [{s,e}, …] 시작순 (처음 배포 땐 {s,e} 하나 → 배열로 읽음)
@@ -2221,8 +2273,8 @@ function grow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight 
 // ── 저장 ──
 async function save(id, patch) {
   if (id < 0) { const n = tasks.find((t) => t.id === id); await n?.saving; if (!(n?.id > 0)) return; id = n.id; } // 방금 적은 새 줄: 저장이 끝나 진짜 번호가 생긴 뒤에
-  const { data, error } = await sb.from("tasks").update(patch).eq("id", id).select().single();
-  if (fail(error)) return;
+  saveTick++; const { data, error } = await sb.from("tasks").update(patch).eq("id", id).select().single(); saveTick++;
+  if (fail(error)) return void (shown.week = null); // 화면엔 이미 체크돼 있을 수 있음 → 다음에 불러올 때 꼭 다시 그려 되돌림
   Object.assign(tasks.find((t) => t.id === id) ?? {}, data);
   Object.assign(calTasks.find((t) => t.id === id) ?? {}, data);
   if (cal) renderCal();
@@ -2241,7 +2293,7 @@ const taskOf = (el) => tasks.find((t) => t.id == el.closest(".row").dataset.id);
 let newId = 0; // 아직 저장 안 된 새 줄의 임시 번호 (-1, -2, …)
 async function saveNew(t, title) { // 새 줄 저장. 실패하면 줄과 글을 그대로 두고 '저장 안 됨' 표시 → 그 칸을 눌렀다 나가면 다시 저장
   const tmp = t.id, row = () => document.querySelector(`#days .row[data-id="${tmp}"]`); t.title = title;
-  const { data, error } = await sb.from("tasks").insert({ day: t.day, title }).select().single();
+  saveTick++; const { data, error } = await sb.from("tasks").insert({ day: t.day, title }).select().single(); saveTick++;
   delete t.saving; t.unsaved = !!error; row()?.classList.toggle("unsaved", t.unsaved);
   if (fail(error)) return;
   const r = row(); if (r) r.dataset.id = data.id;
@@ -2292,7 +2344,7 @@ $("#days").addEventListener("focusout", async (e) => {
 async function bumpStats() { // 주 목록 % 만 다시
   const weeks = W.weeksOf(year);
   const { data } = await sb.rpc("week_stats", { from_day: weeks[0], to_day: W.add(weeks.at(-1), 6), p_user: previewUser });
-  if (data) renderWeeks(Object.fromEntries(data.map((x) => [x.start, x])));
+  if (data) renderWeeks((weekStats = Object.fromEntries(data.map((x) => [x.start, x]))));
 }
 $("#mustList").onclick = $("#dueList").onclick = $("#repList").onclick = (e) => {
   const it = e.target.closest(".dl-item"); if (!it) return;
@@ -2523,14 +2575,19 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 async function checkVer() {
   try {
     const v = (await (await fetch("version.txt?" + Date.now(), { cache: "no-store" })).text()).trim(), cur = document.querySelector('meta[name="app-version"]').content;
-    if (/^\d{12}$/.test(v) && v !== cur && sessionStorage.getItem("ver-reload") !== v && !(window.PS?.post || window.BL?.post || window.MT?.cur || window.MT?.show)) { sessionStorage.setItem("ver-reload", v); location.reload(); } // 블로그·게시물 글, 회의록을 열어 둔 동안은 새 버전으로 안 바꿈 (다음에 열 때)
+    if (/^\d{12}$/.test(v) && v !== cur && sessionStorage.getItem("ver-reload") !== v && !(window.PS?.post || window.BL?.post || window.MT?.cur || window.MT?.show)) {
+      const h = await (await fetch("./", { cache: "no-store" })).text(); // 새 첫 화면을 먼저 받아 저장(sw.js) → 정말 새 버전일 때만 새로고침. 적는 중이면 1분 뒤 다시
+      if (!h.includes(`content="${v}"`) || inField() || tasks.some((t) => t.id < 0)) return;
+      sessionStorage.setItem("ver-reload", v); location.reload();
+    } // 블로그·게시물 글, 회의록을 열어 둔 동안은 새 버전으로 안 바꿈 (다음에 열 때)
   } catch {}
 }
 // 확인 시점을 늘림: 열 때·보일 때 + 창 포커스·뒤로가기 복원·인터넷 다시 연결·1분마다 (폰이 깨어난 직후 네트워크가 아직 안 붙어 한 번 실패해도 곧 다시 확인). 글 쓰는 중(입력칸에 커서)엔 새로고침 미룸
-const vcheck = () => document.visibilityState === "visible" && !document.activeElement?.matches?.("input:not([type=checkbox]):not([type=radio]):not([type=date]),textarea,[contenteditable=true]") && checkVer();
+const inField = () => !!document.activeElement?.matches?.("input:not([type=checkbox]):not([type=radio]):not([type=date]),textarea,[contenteditable=true]");
+const vcheck = () => document.visibilityState === "visible" && !inField() && checkVer();
 checkVer(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkVer());
 addEventListener("focus", vcheck); addEventListener("pageshow", vcheck); addEventListener("online", vcheck); setInterval(vcheck, 60000);
-sb.auth.onAuthStateChange((ev) => ev === "SIGNED_OUT" && location.replace(location.pathname)); // ?jo= 빼고 — 조교 기기는 boot 가 기억한 jo-token 으로 다시 들어감
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { me = null; snapDrop(); location.replace(location.pathname); } }); // ?jo= 빼고 — 조교 기기는 boot 가 기억한 jo-token 으로 다시 들어감
 document.addEventListener("DOMContentLoaded", boot); // 아래 <script src> 가 다 돈 뒤 — 바로 부르면 데이터가 스크립트보다 빨리 온 첫 로드에 없는 전역(REF 등)을 씀 (뒤 스크립트들은 로드 시점에 me·myRole 안 씀)
 </script>
 <script src="sales.js?v=202612222130"></script>
