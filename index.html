@@ -981,7 +981,9 @@ function snapPaint() {
     me = u; myRole = s.role; isBoss = s.boss; myName = s.name; jpcnTeam = s.jpcn; tasksWk = s.wk;
     ({ teams, tasks, dues, musts, reps, teamTasks, weekStats, cal, calTasks } = s);
     $("#me").textContent = `${myName} · ${me.email}`; $("#auth").classList.add("hidden"); $("#app").classList.remove("hidden");
-    roleUi(); drawChanged(); toToday();
+    document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px"); // sidebar.js 는 화면이 숨어 있을 때 재서 0 → 오늘 제목이 상단 막대 뒤로 가려졌음
+    roleUi(); drawChanged(); toToday(); wantToday = true; // 새 내용이 온 뒤 loadWeek 가 한 번 더 맞춤
+    for (const ev of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(ev, () => (wantToday = false), { once: true, passive: true }); // 그사이 직접 움직였으면 안 옮김
     return true;
   } catch (e) { console.warn("지난번 화면을 못 그림", e); snapDrop(); return false; }
 }
