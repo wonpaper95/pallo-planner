@@ -1,4 +1,4 @@
-// 💰 매니저 인센티브 계산 (inc.js·tools/test-inc.js 공용) → window.INCC. 공식은 '(찐막)인센티브_산정_안내_2026개정' 그대로
+// 💰 매니저 인센티브 계산 (inc.js·tools/test-inc.js 공용) → window.INCC. 공식은 매니저용 '인센티브_산정_안내_(지점)_2026-12' 그대로
 // 저장소가 공개라 광고비·조교 인건비·고정비 같은 실제 금액은 여기 안 둠 — 대표 계정 설정(prefs.inc)에만 저장. 금액 단위 = 만 원
 (() => {
 const DEF = {
@@ -11,6 +11,8 @@ const DEF = {
     ij: { name: "대구일중", S: 5000, thr: 4000, adBase: 0, adStep: 120, joBase: 0, joStep: 50, fixed: 0, leaders: 0, note: "" },
   },
 };
+// 결제율 → 비율 조정 %p (12-23 대표 확정: 60↑ +2 · 50~60 +1 · 45~50 그대로 · 40~45 −1 · 40 밑 인센 0)
+const ADJ = { 60: 2, 50: 1, 45: 0, 40: -1 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 // 저장된 값(일부만 있어도 됨)을 기본값 위에 덮기
 function merge(s) {
@@ -19,6 +21,7 @@ function merge(s) {
   if (s.cur in st.b) st.cur = s.cur;
   Object.assign(st.c, s.c ?? {});
   if (!Array.isArray(st.c.tiers) || !st.c.tiers.length) st.c.tiers = clone(DEF.c.tiers);
+  if (st.c.pay === "55") st.c.pay = "50"; // 옛 '55% 이상(+1)' 로 저장된 값 → 같은 +1 구간
   for (const k of Object.keys(st.b)) Object.assign(st.b[k], s.b?.[k] ?? {});
   return st;
 }
@@ -29,8 +32,7 @@ function rateOf(judge, b, c) {
   if (!tiers.length) return 0;
   let r = tiers[0][1];
   for (const t of tiers) if (judge >= t[0]) r = t[1];
-  const adj = c.pay === "55" ? 1 : c.pay === "40" ? -1 : 0;
-  return Math.max(0, r + adj);
+  return Math.max(0, r + (ADJ[c.pay] ?? 0));
 }
 // 광고비·조교 인건비는 순매출 5,000만일 때 값에서 1,000만당 정한 만큼 늘어남 (5,000만 밑에선 그대로)
 function calc(S, b, c) {
