@@ -20,11 +20,9 @@ body:not(.fnv) #fnView { display: none; }
 #fnView .fncard.neg b { color: var(--red); } #fnView .fncard.pos b { color: var(--green); }
 #fnView .fncard.net { background: color-mix(in srgb, var(--green) 14%, var(--panel)); border-color: var(--green); } #fnView .fncard.net b { color: color-mix(in srgb, var(--green) 65%, var(--text)); } /* 순매출 = 초록 칸 (대표 12-23) */
 @media (max-width: 1150px) { #fnView .fncards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-/* 📚 교재값 카드가 있으면 7칸: 수익 카드가 혼자 떨어지지 않게 */
-@media (min-width: 1151px) { #fnView .fncards:has(> :nth-child(7)) { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
-@media (min-width: 521px) and (max-width: 1150px) { #fnView .fncards:has(> :nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 520px) { #fnView { padding: 12px 16px 100px; } #fnView .fncards { grid-template-columns: repeat(2, minmax(0, 1fr)); } #fnView .fntools #fnQ { width: 100%; } }
-#fnView .fncards.fnmgr { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } /* 매니저: 수익·수수료 칸이 없어 4~5칸 — 빈자리 없이 채움 */
+#fnView .fncards.fnmgr { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } /* 위 합계 줄: 역할마다 칸 수(5~9)가 달라 자동 폭 */
+@media (min-width: 900px) { #fnView .fncards.fnmgr:has(> :nth-child(9)) { grid-template-columns: repeat(20, minmax(0, 1fr)); } #fnView .fncards.fnmgr:has(> :nth-child(9)) > * { grid-column: span 4; } #fnView .fncards.fnmgr:has(> :nth-child(9)) > :nth-child(-n + 4) { grid-column: span 5; } } /* 대표 + 교재값 = 9칸 → 4+5 (광고비·인건비 나란히, 빈자리 없음) */
 
 #fnView .fnacc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; }
 #fnView .fnacc.requested { border-color: #e9a23b; background: color-mix(in srgb, #e9a23b 12%, var(--panel)); }

@@ -95,6 +95,19 @@ function summary(rows, feePct) {
   s.profit = s.net - s.cost - s.fee + s.book;
   return s;
 }
+// 🟠 인건비 = 조교 급여 세 묶음, 광고비 = 비용 표 '광고비' 묶음 + 온라인 광고비(대표 비용 표). 두 값 다 없으면 null = '아직 없음' (대표 12-23)
+const LABOR = ["행정조교", "전일조교", "상담조교"];
+const AD_CH = [/메타|인스타|페이스북|페북/, /네이버/, /chatgpt|챗gpt|챗지피티|openai|오픈ai/i, /당근/, /구글/];
+const secOf = (r) => (r.vals.구분 || "").trim(), paid = (rows, secs) => rows.filter((r) => r.kind === "cost" && secs.includes(secOf(r)) && amt(r) !== 0);
+// 비용 표에 이미 금액이 적힌 매체는 온라인 광고비에서 뺌 — 구미점처럼 표에 직접 적는 지점에서 같은 광고비가 두 번 더해지지 않게
+function adExtra(rows, ads) {
+  const has = AD_CH.filter((re) => paid(rows, ["광고비"]).some((r) => re.test(r.vals.사용처 || "")));
+  return (ads ?? []).filter((a) => a.amount != null && !has.some((re) => re.test(a.name)));
+}
+function orangeSums(rows, ads) {
+  const add = (rs) => rs.reduce((n, r) => n + amt(r), 0), t = paid(rows, ["광고비"]), x = adExtra(rows, ads), l = paid(rows, LABOR);
+  return { ads: t.length || x.length ? add(t) + x.reduce((n, a) => n + Number(a.amount), 0) : null, labor: l.length ? add(l) : null };
+}
 // 관리자 체크: 날짜(YYYY-MM-DD)마다 매출·비용·수익·누적 — 날짜 없는 비용(월세 등)은 '날짜 없음' 한 줄
 function daily(rows) {
   const m = new Map();
@@ -141,5 +154,5 @@ function parseTsv(text) {
   return out;
 }
 const normCell = (h, v, month) => (h === "날짜" ? normDate(v, month) : NUMH.has(h) && v !== "" ? toNum(v) ?? v : v);
-window.FNC = { OWN_K, ownSum, ownCarry, isStep, stepNoTurn, stepFill, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
+window.FNC = { LABOR, adExtra, orangeSums, OWN_K, ownSum, ownCarry, isStep, stepNoTurn, stepFill, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
 })();

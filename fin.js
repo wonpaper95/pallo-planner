@@ -5,7 +5,7 @@
 (() => {
 const FN = (window.FN = { team: null, month: null, rows: [], cfg: null, access: null, files: new Map(), plan: [], q: "", f: {}, miss: false, diffOnly: false, shell: "" });
 const V = () => document.getElementById("fnView");
-const { OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt, OWN_K, ownSum, ownCarry } = FNC;
+const { OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt, OWN_K, ownSum, ownCarry, LABOR, adExtra, orangeSums } = FNC;
 const admin = () => myRole === "admin";
 const feePct = () => FN.cfg?.fee_pct ?? 7; // 결제수수료 % (지점 설정, 대표 12-03 5→7)
 const jo = () => myRole === "assistant";
@@ -251,17 +251,20 @@ function joGate() {
 function summaryHtml() {
   const s = summary(visible(), feePct());
   const card = (k, v, cls = "") => `<div class="fncard ${cls}"><small>${k}</small><b>${won(v)}</b></div>`;
-  const top = `<section class="fncards${boss() ? "" : " fnmgr"}">${card("매출 (+)", s.plus)}${card("환불 (−)", s.minus, "neg")}${card("순매출", s.net, s.net < 0 ? "neg" : "pos net")}${card("비용 합계", s.cost)}${boss() ? card(`결제수수료 ${feePct()}%`, s.fee) : ""}${s.book ? card("교재값 (+)", s.book) : ""}${boss() ? card("수익", s.profit, s.profit < 0 ? "neg" : "pos") : ""}</section>`;
+  const o = orangeSums(visible(), FN.q.trim() ? [] : onlineAds()), or = (k, v) => `<div class="fncard or"><small>${k}</small><b>${v == null ? "아직 없음" : won(v)}</b></div>`; // 찾는 중엔 찾은 줄만 셈. 조교에겐 온라인 광고비가 안 보여서 이 두 칸도 없음
+  const top = `<section class="fncards fnmgr">${card("매출 (+)", s.plus)}${card("환불 (−)", s.minus, "neg")}${card("순매출", s.net, s.net < 0 ? "neg" : "pos net")}${card("비용 합계", s.cost)}${jo() ? "" : or("광고비 합계", o.ads) + or("인건비 합계", o.labor)}${boss() ? card(`결제수수료 ${feePct()}%`, s.fee) : ""}${s.book ? card("교재값 (+)", s.book) : ""}${boss() ? card("수익", s.profit, s.profit < 0 ? "neg" : "pos") : ""}</section>`;
   if (!FN.own) return top;
   const f = ownSum(FN.own, "fixed"), v = ownSum(FN.own, "var"), fin = s.profit - f - v; // 🔒 대표만: 위 수익 − 대표 고정비 − 대표 변동비
   return top + `<section class="fncards fnowncards">${card("🔒 수익 (위)", s.profit, s.profit < 0 ? "neg" : "")}${card("− 대표 고정비", f)}${card("− 대표 변동비", v)}${card("= 🔒 최종 수익", fin, fin < 0 ? "neg" : "pos")}</section>`;
 }
 // 📣 매니저가 보는 우리 지점 광고비 (대표 12-23) — 대표만 보는 비용 표의 광고비 줄 이름·금액만, 보기 전용 (DB fin_ads). 대표는 아래 표에서 봄
+const onlineAds = () => (FN.own ? FN.own.filter((r) => r.kind === "var" && /광고/.test(r.name)) : FN.ads) ?? [];
 function adsHtml() {
   if (boss() || !FN.ads) return "";
-  const rs = FN.ads.filter((r) => r.amount != null), sum = rs.reduce((n, r) => n + Number(r.amount), 0);
-  return `<section class="fnpanel fnads"><div class="fngbar"><h3>📣 광고비 ${rs.length ? `<b>${won(sum)}</b>` : ""} <small class="mut">보기만 돼요 · 위 비용 합계엔 안 들어가요 · 한 달 금액은 다음 달 1일에 들어와요</small></h3></div>
-    ${rs.length ? `<div class="fncards fnmgr">${rs.map((r) => `<div class="fncard or"><small>${esc(r.name)}</small><b>${won(Number(r.amount))}</b></div>`).join("")}</div>` : `<p class="mut">이 달 광고비는 아직 안 적혔어요 — 위에서 지난달로 넘기면 볼 수 있어요</p>`}</section>`;
+  const rs = adExtra(FN.rows, FN.ads), sum = rs.reduce((n, r) => n + Number(r.amount), 0);
+  if (!rs.length && FN.ads.some((r) => r.amount != null)) return ""; // 다 비용 표에 이미 적힌 매체
+  return `<section class="fnpanel fnads"><div class="fngbar"><h3>📣 온라인 광고비 ${rs.length ? `<b>${won(sum)}</b>` : ""} <small class="mut">보기만 돼요 · 위 광고비 합계에 들어가고 비용 합계엔 안 들어가요 · 한 달 금액은 다음 달 1일에 들어와요</small></h3></div>
+    ${rs.length ? `<div class="fncards fnmgr">${rs.map((r) => `<div class="fncard or"><small>${esc(r.name)}</small><b>${won(Number(r.amount))}</b></div>`).join("")}</div>` : `<p class="mut">이 달 온라인 광고비는 아직 안 적혔어요 — 위에서 지난달로 넘기면 볼 수 있어요</p>`}</section>`;
 }
 // 🔒 대표만 보는 비용 표 (고정비 | 변동비 나란히) — 칸은 data-oid·data-ok (매출·비용 표의 data-id·data-k 와 안 섞이게: 저장·범위 복사·방향키는 그 표들 것)
 function ownHtml() {
@@ -335,7 +338,7 @@ function saleHtml() {
     <div class="fnscroll fnfull"><table class="fntbl"><thead><tr>${SALE_H.map((k) => `<th>${k}</th>`).join("")}${jo() ? "" : "<th>📎</th>"}${canEdit() ? "<th></th>" : ""}</tr></thead>
     <tbody>${rows.map((r) => { const [m, tr] = trOf(r); return `${tr}${SALE_H.map((k) => cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("") + pl.map(planTr).join("") || `<tr><td colspan="${SALE_H.length + 2}" class="mut fnnone">${FN.miss ? "덜 쓴 줄이 없어요 👍" : FN.q || FK.some((k) => FN.f[k]) ? "찾는 줄이 없어요" : "아직 없어요"}</td></tr>`}</tbody></table></div></section>`;
 }
-const ORANGE = new Set(["광고비", "행정조교", "전일조교", "상담조교"]); // 광고비·인건비 묶음 제목 = 주황 (대표 12-23)
+const ORANGE = new Set(["광고비", ...LABOR]); // 광고비·인건비 묶음 제목 = 주황 (대표 12-23)
 function costHtml() {
   const rows = sorted("cost").filter((r) => !isDeposit(r) && !isBook(r)), s = summary(rows, 0), fee = boss() ? summary(visible(), feePct()).fee : 0;
   const secs = [...SECTIONS, ...new Set(rows.map((r) => (r.vals.구분 || "").trim() || "기타").filter((x) => !SECTIONS.includes(x)))];
