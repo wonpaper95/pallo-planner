@@ -30,10 +30,10 @@ FN.load = async function () {
   const t = FN.team, m = FN.month;
   await save.catch(() => {}); // 저장 중인 칸이 끝난 뒤에 읽기
   const e0 = edits;
-  const [r, c, a, pl, ow] = await Promise.all([
+  const [r, c, a, pl, ow, ad] = await Promise.all([
     sb.from("fin_rows").select(COLS).eq("team_id", t).eq("month", m).is("deleted_at", null).order("sort").order("updated_at"),
     sb.from("fin_config").select("*").eq("team_id", t).maybeSingle(),
-    sb.from("fin_access").select("*").eq("team_id", t).maybeSingle(), plans(t, m), own(t, m)]);
+    sb.from("fin_access").select("*").eq("team_id", t).maybeSingle(), plans(t, m), own(t, m), jo() ? null : sb.rpc("fin_ads", { t, m })]);
   if ([r, c, a].some((x) => fail(x.error)) || t !== FN.team || m !== FN.month) return;
   let files = new Map();
   if (admin() && r.data.some((x) => x.files)) {
@@ -41,7 +41,7 @@ FN.load = async function () {
     if (!f.error) for (const x of f.data) files.set(x.row_id, [...(files.get(x.row_id) ?? []), x]);
   }
   if (edits !== e0) return FN.load(); // 읽는 사이 칸을 고쳤으면 이 결과는 옛날 것 — 그대로 그리면 방금 쓰고 Tab 으로 떠난 칸이 빈칸으로 보임 (신고 마야)
-  Object.assign(FN, { rows: r.data, cfg: c.data, access: a.data, files, plan: pl, own: ow });
+  Object.assign(FN, { rows: r.data, cfg: c.data, access: a.data, files, plan: pl, own: ow, ads: ad?.error ? null : ad?.data ?? null });
   render();
   listen();
 };
@@ -193,7 +193,7 @@ function render() {
   // ↑ 입력칸만 — [플래너 값 유지] 버튼도 data-id·data-k 가 있어 칸으로 착각 → 그 칸에 빈 값을 넣고 떠날 때 저장하던 것 (신고 마야)
   if (cur && composing) { pendingRender = true; return; } // 한글 조합 중엔 조합 끝나고 그림
   const keep = [...V().querySelectorAll(".fnscroll")].map((x) => [x.scrollLeft, x.scrollTop]);
-  box.innerHTML = summaryHtml() + ownHtml() + (canEdit() ? diffHtml() : "") + (admin() ? accessHtml() : "") + saleHtml() + bookHtml() + costHtml() + depositHtml() + dailyHtml();
+  box.innerHTML = summaryHtml() + ownHtml() + adsHtml() + (canEdit() ? diffHtml() : "") + (admin() ? accessHtml() : "") + saleHtml() + bookHtml() + costHtml() + depositHtml() + dailyHtml();
   V().querySelectorAll(".fnscroll").forEach((x, i) => { if (keep[i]) [x.scrollLeft, x.scrollTop] = keep[i]; });
   // pend = 다시 그리기 전에 적던 글자 → 칸 떠날 때 저장 (프로그램으로 넣은 값엔 change 가 안 와서)
   const el = cur && box.querySelector(cur.sel);
@@ -256,6 +256,13 @@ function summaryHtml() {
   const f = ownSum(FN.own, "fixed"), v = ownSum(FN.own, "var"), fin = s.profit - f - v; // 🔒 대표만: 위 수익 − 대표 고정비 − 대표 변동비
   return top + `<section class="fncards fnowncards">${card("🔒 수익 (위)", s.profit, s.profit < 0 ? "neg" : "")}${card("− 대표 고정비", f)}${card("− 대표 변동비", v)}${card("= 🔒 최종 수익", fin, fin < 0 ? "neg" : "pos")}</section>`;
 }
+// 📣 매니저가 보는 우리 지점 광고비 (대표 12-23) — 대표만 보는 비용 표의 광고비 줄 이름·금액만, 보기 전용 (DB fin_ads). 대표는 아래 표에서 봄
+function adsHtml() {
+  if (boss() || !FN.ads) return "";
+  const rs = FN.ads.filter((r) => r.amount != null), sum = rs.reduce((n, r) => n + Number(r.amount), 0);
+  return `<section class="fnpanel fnads"><div class="fngbar"><h3>📣 광고비 ${rs.length ? `<b>${won(sum)}</b>` : ""} <small class="mut">보기만 돼요 · 위 비용 합계엔 안 들어가요 · 한 달 금액은 다음 달 1일에 들어와요</small></h3></div>
+    ${rs.length ? `<div class="fncards fnmgr">${rs.map((r) => `<div class="fncard or"><small>${esc(r.name)}</small><b>${won(Number(r.amount))}</b></div>`).join("")}</div>` : `<p class="mut">이 달 광고비는 아직 안 적혔어요 — 위에서 지난달로 넘기면 볼 수 있어요</p>`}</section>`;
+}
 // 🔒 대표만 보는 비용 표 (고정비 | 변동비 나란히) — 칸은 data-oid·data-ok (매출·비용 표의 data-id·data-k 와 안 섞이게: 저장·범위 복사·방향키는 그 표들 것)
 function ownHtml() {
   if (FN.own === undefined) return ""; // 볼 수 없는 사람
@@ -264,10 +271,10 @@ function ownHtml() {
     const rs = FN.own.filter((r) => r.kind === kind);
     return `<div class="fnown"><div class="fnownh"><b>${OWN_K[kind]}</b><span>${won(ownSum(rs, kind))}</span><small class="mut">${rs.length}개</small><button class="btn ghost" data-act="own-add" data-kind="${kind}">+ 줄</button></div>
       <table class="fnotbl"><thead><tr><th>항목</th><th>금액</th><th>비고</th><th></th></tr></thead><tbody>
-      ${rs.map((r) => `<tr><td><input data-oid="${r.id}" data-ok="name" value="${esc(r.name)}" placeholder="항목 이름"></td><td><input class="num" inputmode="numeric" data-oid="${r.id}" data-ok="amount" value="${r.amount == null ? "" : fmtNum(r.amount)}" placeholder="금액"></td><td><input data-oid="${r.id}" data-ok="note" value="${esc(r.note)}"></td><td><button data-act="own-del" data-oid="${r.id}" title="줄 지우기 (이 달만)">🗑</button></td></tr>`).join("") || `<tr><td colspan="4" class="mut fnnone">아직 없어요 — 오른쪽 위 + 줄</td></tr>`}
+      ${rs.map((r) => `<tr${/광고|인건비|급여/.test(r.name) ? ' class="or"' : ""}><td><input data-oid="${r.id}" data-ok="name" value="${esc(r.name)}" placeholder="항목 이름"></td><td><input class="num" inputmode="numeric" data-oid="${r.id}" data-ok="amount" value="${r.amount == null ? "" : fmtNum(r.amount)}" placeholder="금액"></td><td><input data-oid="${r.id}" data-ok="note" value="${esc(r.note)}"></td><td><button data-act="own-del" data-oid="${r.id}" title="줄 지우기 (이 달만)">🗑</button></td></tr>`).join("") || `<tr><td colspan="4" class="mut fnnone">아직 없어요 — 오른쪽 위 + 줄</td></tr>`}
       </tbody></table></div>`;
   };
-  return `<section class="fnpanel fnownp"><div class="fngbar"><h3>🔒 대표만 보는 비용 <small class="mut">매니저·조교 화면, 지점 시트, 본사 재무제표엔 안 나가요 · 다음 달을 처음 열면 고정비는 금액째, 변동비는 항목만 넘어가요 · 광고비(메타·네이버·ChatGPT·당근·구글)는 매달 1일 Claude가 지난달 확정값을 적어요 (비고 '월말 확정')</small></h3></div>
+  return `<section class="fnpanel fnownp"><div class="fngbar"><h3>🔒 대표만 보는 비용 <small class="mut">매니저·조교 화면, 지점 시트, 본사 재무제표엔 안 나가요 (광고비 이름·금액만 그 지점 매니저도 봐요) · 다음 달을 처음 열면 고정비는 금액째, 변동비는 항목만 넘어가요 · 광고비(메타·네이버·ChatGPT·당근·구글)는 매달 1일 Claude가 지난달 확정값을 적어요 (비고 '월말 확정')</small></h3></div>
     <div class="fnowngrid">${tbl("fixed")}${tbl("var")}</div></section>`;
 }
 // 🔀 시트와 다른 곳: 칸마다 두 값을 보여 주고 정리. 정리 전 합계는 플래너 값
@@ -328,6 +335,7 @@ function saleHtml() {
     <div class="fnscroll fnfull"><table class="fntbl"><thead><tr>${SALE_H.map((k) => `<th>${k}</th>`).join("")}${jo() ? "" : "<th>📎</th>"}${canEdit() ? "<th></th>" : ""}</tr></thead>
     <tbody>${rows.map((r) => { const [m, tr] = trOf(r); return `${tr}${SALE_H.map((k) => cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("") + pl.map(planTr).join("") || `<tr><td colspan="${SALE_H.length + 2}" class="mut fnnone">${FN.miss ? "덜 쓴 줄이 없어요 👍" : FN.q || FK.some((k) => FN.f[k]) ? "찾는 줄이 없어요" : "아직 없어요"}</td></tr>`}</tbody></table></div></section>`;
 }
+const ORANGE = new Set(["광고비", "행정조교", "전일조교", "상담조교"]); // 광고비·인건비 묶음 제목 = 주황 (대표 12-23)
 function costHtml() {
   const rows = sorted("cost").filter((r) => !isDeposit(r) && !isBook(r)), s = summary(rows, 0), fee = boss() ? summary(visible(), feePct()).fee : 0;
   const secs = [...SECTIONS, ...new Set(rows.map((r) => (r.vals.구분 || "").trim() || "기타").filter((x) => !SECTIONS.includes(x)))];
@@ -336,7 +344,7 @@ function costHtml() {
     const rs = rows.filter((r) => ((r.vals.구분 || "").trim() || "기타") === sec);
     if (!rs.length && (!canEdit() || FN.miss)) return "";
     const tot = (s.bySec[sec] ?? 0) + (sec === "고정비" ? fee : 0);
-    return `<tbody class="fnsec"><tr class="fnsech"><th colspan="${cols.length + 2}"><span>${esc(sec)}</span><b>${won(tot)}</b>${canEdit() ? `<button class="btn ghost" data-act="add" data-kind="cost" data-sec="${esc(sec)}">+ 줄</button>` : ""}</th></tr>
+    return `<tbody class="fnsec"><tr class="fnsech${ORANGE.has(sec) ? " fnor" : ""}"><th colspan="${cols.length + 2}"><span>${esc(sec)}</span><b>${won(tot)}</b>${canEdit() ? `<button class="btn ghost" data-act="add" data-kind="cost" data-sec="${esc(sec)}">+ 줄</button>` : ""}</th></tr>
       ${rs.map((r) => { const [m, tr] = trOf(r); return `${tr}${cols.map((k) => k === "근무시간" && sec !== "행정조교" ? "<td></td>" : cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("")}
       ${sec === "고정비" && boss() ? `<tr class="fnauto"><td></td><td>결제수수료 (순매출 × ${feePct()}%) <small class="mut">자동</small></td><td class="num">${fee.toLocaleString("ko-KR")}</td><td colspan="${cols.length - 1}"></td></tr>` : ""}</tbody>`;
   }).join("");

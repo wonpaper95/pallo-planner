@@ -48,6 +48,9 @@ body:not(.fnv) #fnView { display: none; }
 #fnView .fnnone { text-align: center; padding: 18px; }
 #fnView .fnsech th { position: sticky; top: 30px; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); color: var(--text); text-align: left; padding: 6px 8px; }
 #fnView .fnsech th span { font-weight: 700; margin-right: 10px; } #fnView .fnsech th b { font-variant-numeric: tabular-nums; margin-right: 10px; }
+#fnView .fnsech.fnor th { background: color-mix(in srgb, #e69138 34%, var(--panel)); box-shadow: inset 5px 0 0 #e67e22; } #fnView .fntbl.fncost .fnsech.fnor th { padding-left: 12px; } /* 광고비·인건비 = 주황 띠. 줄까지 칠하면 '덜 쓴 줄' 주황과 헷갈림 */
+#fnView .fnotbl tr.or td { background: color-mix(in srgb, #e69138 26%, transparent); } #fnView .fnotbl tr.or td:first-child { box-shadow: inset 5px 0 0 #e67e22; padding-left: 8px; }
+#fnView .fnads h3 b { margin: 0 6px; font-variant-numeric: tabular-nums; } #fnView .fnads .fncards { margin: 8px 0 0; } #fnView .fncard.or { background: color-mix(in srgb, #e69138 26%, var(--panel)); border-color: #e67e22; }
 #fnView .fnsech .btn { padding: 2px 10px; font-size: 12px; }
 #fnView .fnauto td { color: var(--sub); padding: 6px 8px; }
 #fnView .fnday td { padding: 5px 10px; }

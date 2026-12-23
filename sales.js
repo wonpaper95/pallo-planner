@@ -217,8 +217,8 @@ function costHtml(s, c) {
   const per = c.month.payers ? ads / c.month.payers : 0;
   return `<table class="slt slcost"><tr><th>💸 비용 (목표)</th><th>금액</th><th>순매출 대비</th></tr>
     <tr><td>월 목표 순매출</td><td>${won(s.goal)}원</td><td>100%</td></tr>
-    <tr><td>조교 인건비</td><td>−${won(labor)}원</td><td>${pct(labor / s.goal * 100)}%</td></tr>
-    <tr><td>광고비</td><td>−${won(ads)}원</td><td>${pct(ads / s.goal * 100)}%</td></tr>
+    <tr class="slor"><td>조교 인건비</td><td>−${won(labor)}원</td><td>${pct(labor / s.goal * 100)}%</td></tr>
+    <tr class="slor"><td>광고비</td><td>−${won(ads)}원</td><td>${pct(ads / s.goal * 100)}%</td></tr>
     <tr><td>비용 빼고 남는 금액</td><td><b>${won(s.goal - cost)}원</b></td><td>${pct((s.goal - cost) / s.goal * 100)}%</td></tr>
     ${ads && c.month.payers ? `<tr><td>결제자 1명당 광고비</td><td>${won(per)}원</td><td><small class="mut">결제자 목표 ${c.month.payers}명</small></td></tr>` : ""}</table>`;
 }
@@ -558,9 +558,9 @@ V().innerHTML = `
 <section class="slcard"><h3>📋 보고문</h3><p class="slg">위 숫자와 문제점·전략을 합친 글입니다. 복사해서 보고에 씁니다.</p><pre id="slReport" style="max-height:420px;overflow:auto"></pre><button class="btn" id="slCopy" type="button">보고문 복사</button></section>
 <section class="slcard"><h3>💰 인센티브</h3>
   <p class="slg">인건비·광고비 목표를 직접 적으면, 월 목표에서 빼고 남는 금액 표가 아래에 나옵니다.</p>
-  <div class="slrow"><label>조교 인건비<small>그달 조교 급여 합계 (목표)</small></label><span class="u"><input data-k="labor" data-money><i>원</i></span></div>
+  <div class="slrow slor"><label>조교 인건비<small>그달 조교 급여 합계 (목표)</small></label><span class="u"><input data-k="labor" data-money><i>원</i></span></div>
   <p class="slhint" id="slCur_labor"></p>
-  <div class="slrow"><label>광고비<small>메타·네이버·구글 등 합계</small></label><span class="u"><input data-k="ads" data-money><i>원</i></span></div>
+  <div class="slrow slor"><label>광고비<small>메타·네이버·구글 등 합계</small></label><span class="u"><input data-k="ads" data-money><i>원</i></span></div>
   <div id="slCost"></div></section>
 </div>
 <dialog id="slDlg"><form method="dialog">
