@@ -10,6 +10,7 @@ const admin = () => myRole === "admin";
 const feePct = () => FN.cfg?.fee_pct ?? 7; // 결제수수료 % (지점 설정, 대표 12-03 5→7)
 const jo = () => myRole === "assistant";
 const canEdit = () => !jo();
+const boss = () => FN.own !== undefined; // 대표·지점 대표(구미 박혁)만 수익·결제수수료를 봄 — 매니저·조교 화면엔 없음 (대표 12-23)
 const won = (n) => (n < 0 ? "−" : "") + "₩" + Math.abs(Math.round(n)).toLocaleString("ko-KR");
 const fmtNum = (v) => { const n = toNum(v); return n === null ? String(v ?? "") : n.toLocaleString("ko-KR"); };
 const ymNow = () => today().slice(0, 7);
@@ -250,7 +251,7 @@ function joGate() {
 function summaryHtml() {
   const s = summary(visible(), feePct());
   const card = (k, v, cls = "") => `<div class="fncard ${cls}"><small>${k}</small><b>${won(v)}</b></div>`;
-  const top = `<section class="fncards">${card("매출 (+)", s.plus)}${card("환불 (−)", s.minus, "neg")}${card("순매출", s.net)}${card("비용 합계", s.cost)}${card(`결제수수료 ${feePct()}%`, s.fee)}${s.book ? card("교재값 (+)", s.book) : ""}${card("수익", s.profit, s.profit < 0 ? "neg" : "pos")}</section>`;
+  const top = `<section class="fncards${boss() ? "" : " fnmgr"}">${card("매출 (+)", s.plus)}${card("환불 (−)", s.minus, "neg")}${card("순매출", s.net, s.net < 0 ? "neg" : "pos net")}${card("비용 합계", s.cost)}${boss() ? card(`결제수수료 ${feePct()}%`, s.fee) : ""}${s.book ? card("교재값 (+)", s.book) : ""}${boss() ? card("수익", s.profit, s.profit < 0 ? "neg" : "pos") : ""}</section>`;
   if (!FN.own) return top;
   const f = ownSum(FN.own, "fixed"), v = ownSum(FN.own, "var"), fin = s.profit - f - v; // 🔒 대표만: 위 수익 − 대표 고정비 − 대표 변동비
   return top + `<section class="fncards fnowncards">${card("🔒 수익 (위)", s.profit, s.profit < 0 ? "neg" : "")}${card("− 대표 고정비", f)}${card("− 대표 변동비", v)}${card("= 🔒 최종 수익", fin, fin < 0 ? "neg" : "pos")}</section>`;
@@ -328,7 +329,7 @@ function saleHtml() {
     <tbody>${rows.map((r) => { const [m, tr] = trOf(r); return `${tr}${SALE_H.map((k) => cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("") + pl.map(planTr).join("") || `<tr><td colspan="${SALE_H.length + 2}" class="mut fnnone">${FN.miss ? "덜 쓴 줄이 없어요 👍" : FN.q || FK.some((k) => FN.f[k]) ? "찾는 줄이 없어요" : "아직 없어요"}</td></tr>`}</tbody></table></div></section>`;
 }
 function costHtml() {
-  const rows = sorted("cost").filter((r) => !isDeposit(r) && !isBook(r)), s = summary(rows, 0), fee = summary(visible(), feePct()).fee;
+  const rows = sorted("cost").filter((r) => !isDeposit(r) && !isBook(r)), s = summary(rows, 0), fee = boss() ? summary(visible(), feePct()).fee : 0;
   const secs = [...SECTIONS, ...new Set(rows.map((r) => (r.vals.구분 || "").trim() || "기타").filter((x) => !SECTIONS.includes(x)))];
   const cols = COST_H.filter((k) => k !== "구분");
   const body = secs.map((sec) => {
@@ -337,9 +338,9 @@ function costHtml() {
     const tot = (s.bySec[sec] ?? 0) + (sec === "고정비" ? fee : 0);
     return `<tbody class="fnsec"><tr class="fnsech"><th colspan="${cols.length + 2}"><span>${esc(sec)}</span><b>${won(tot)}</b>${canEdit() ? `<button class="btn ghost" data-act="add" data-kind="cost" data-sec="${esc(sec)}">+ 줄</button>` : ""}</th></tr>
       ${rs.map((r) => { const [m, tr] = trOf(r); return `${tr}${cols.map((k) => k === "근무시간" && sec !== "행정조교" ? "<td></td>" : cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("")}
-      ${sec === "고정비" ? `<tr class="fnauto"><td></td><td>결제수수료 (순매출 × ${feePct()}%) <small class="mut">자동</small></td><td class="num">${fee.toLocaleString("ko-KR")}</td><td colspan="${cols.length - 1}"></td></tr>` : ""}</tbody>`;
+      ${sec === "고정비" && boss() ? `<tr class="fnauto"><td></td><td>결제수수료 (순매출 × ${feePct()}%) <small class="mut">자동</small></td><td class="num">${fee.toLocaleString("ko-KR")}</td><td colspan="${cols.length - 1}"></td></tr>` : ""}</tbody>`;
   }).join("");
-  return `<section class="fnpanel"><div class="fngbar"><h3>비용 <small class="mut">${rows.length}건 · ${won(s.cost + fee)} (수수료 포함)</small></h3>${missBtn(visible().filter((r) => r.kind === "cost" && missing(r).length).length)}<small class="mut">행정조교는 근무시간을 적으면 금액 = 시급 ${(FN.cfg?.rate ?? 10320).toLocaleString("ko-KR")}원 × 시간</small></div>
+  return `<section class="fnpanel"><div class="fngbar"><h3>비용 <small class="mut">${rows.length}건 · ${won(s.cost + fee)}${boss() ? " (수수료 포함)" : ""}</small></h3>${missBtn(visible().filter((r) => r.kind === "cost" && missing(r).length).length)}<small class="mut">행정조교는 근무시간을 적으면 금액 = 시급 ${(FN.cfg?.rate ?? 10320).toLocaleString("ko-KR")}원 × 시간</small></div>
     <div class="fnscroll fnfull"><table class="fntbl fncost"><thead><tr>${cols.map((k) => `<th>${k}</th>`).join("")}${jo() ? "" : "<th>📎</th>"}${canEdit() ? "<th></th>" : ""}</tr></thead>${body}</table></div></section>`;
 }
 // 비용표에 저장하지만 따로 보여 주는 칸 (디파짓·교재값): 받으면 +, 돌려주면 −
@@ -353,12 +354,12 @@ function sideHtml(title, isIt, sec, nameCol, note, help) {
 // 🧑‍🏫 리더 디파짓: 위 합계(매출·비용·수익)에 안 들어감
 const depositHtml = () => sideHtml("🧑‍🏫 리더 디파짓", isDeposit, DEPOSIT, "리더 이름", "합계에 안 들어가요", "받으면 + 금액, 돌려주면 − 금액으로 적어요");
 // 📚 교재값: 수익에만 더함 (매출·결제수수료·매출 목표 그대로)
-const bookHtml = () => sideHtml("📚 교재값", isBook, BOOK, "회원·교재", "수익에만 더해요 (매출 목표엔 안 들어가요)", "받으면 + 금액, 돌려주면 − 금액 · 멤버쉽 매출 줄엔 교재값을 빼고 적어요");
+const bookHtml = () => sideHtml("📚 교재값", isBook, BOOK, "회원·교재", boss() ? "수익에만 더해요 (매출 목표엔 안 들어가요)" : "매출 목표엔 안 들어가요", "받으면 + 금액, 돌려주면 − 금액 · 멤버쉽 매출 줄엔 교재값을 빼고 적어요");
 function dailyHtml() {
-  const d = daily(visible());
-  return `<section class="fnpanel"><details><summary>📅 관리자 체크 <span class="mut">날짜별 매출 · 비용 · 수익 · 누적</span></summary>
-    <div class="fnscroll"><table class="fntbl fnday"><thead><tr><th>날짜</th><th>매출</th><th>비용</th><th>수익</th><th>누적수익</th></tr></thead>
-    <tbody>${d.map((x) => `<tr><td>${x.day || "날짜 없음"}</td><td class="num">${x.sale.toLocaleString("ko-KR")}</td><td class="num">${x.cost.toLocaleString("ko-KR")}</td><td class="num ${x.profit < 0 ? "neg" : ""}">${x.profit.toLocaleString("ko-KR")}</td><td class="num ${x.acc < 0 ? "neg" : ""}">${x.acc.toLocaleString("ko-KR")}</td></tr>`).join("")}</tbody></table></div></details></section>`;
+  const d = daily(visible()), b = boss(), num = (n, neg) => `<td class="num ${neg && n < 0 ? "neg" : ""}">${n.toLocaleString("ko-KR")}</td>`;
+  return `<section class="fnpanel"><details><summary>📅 관리자 체크 <span class="mut">날짜별 매출 · 비용${b ? " · 수익 · 누적" : ""}</span></summary>
+    <div class="fnscroll"><table class="fntbl fnday"><thead><tr><th>날짜</th><th>매출</th><th>비용</th>${b ? "<th>수익</th><th>누적수익</th>" : ""}</tr></thead>
+    <tbody>${d.map((x) => `<tr><td>${x.day || "날짜 없음"}</td>${num(x.sale)}${num(x.cost)}${b ? num(x.profit, 1) + num(x.acc, 1) : ""}</tr>`).join("")}</tbody></table></div></details></section>`;
 }
 
 let save = Promise.resolve(), edits = 0;
