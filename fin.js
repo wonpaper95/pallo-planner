@@ -18,7 +18,7 @@ const ymAdd = (m, n) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 
 const ymLabel = (m) => `${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월`;
 const NUMK = new Set(["매출", "금액", "근무시간"]);
 const COLS = "id, kind, vals, sort, files, updated_by, updated_at, sheet_diff, sheet_flag";
-const W_ = { 날짜: 44, 멤버쉽: 58, 매출: 70, 이름: 48, 언어: 46, 거래형태: 84, 결제수단: 70, 카드사: 52, 할부개월: 46, 결제상세: 70, 코멘트: 92, 가입경로: 56, Lv: 28, 전화번호: 88, 상담자: 42, 전산입력: 32, 성별: 28, 나이: 30, 사용처: 200, 금액: 100, 비고: 160, 근무시간: 60 }; // 가장 좁을 때 폭 — 맥북(1440~)에 매출 18칸이 한 화면에
+const W_ = { 날짜: 44, 멤버쉽: 58, 매출: 70, 이름: 48, 언어: 46, 거래형태: 84, 결제수단: 70, 카드사: 46, 할부개월: 40, 결제상세: 70, 코멘트: 92, 가입경로: 56, Lv: 28, 전화번호: 88, 상담자: 42, 전산입력: 32, 성별: 28, 나이: 30, 사용처: 200, 금액: 100, 비고: 160, 근무시간: 60 }; // 가장 좁을 때 폭 — 맥북(1440~)에 매출 18칸이 한 화면에
 // 매출 표 칸 폭 = 이 달 글자에 딱 맞게, 남는 자리는 전부 코멘트로 (대표 12-24: 멤버쉽·매출 빈칸 줄이고 코멘트 넓게). 폭을 안 적은 칸(코멘트)이 남는 폭을 다 가져감
 const ruler = document.createElement("canvas").getContext("2d");
 const TIGHT = new Set(["언어", "거래형태", "결제수단", "카드사", "할부개월", "결제상세", "가입경로"]); // 화면이 좁으면 W_ 까지 줄어도 되는 칸. 나머지는 글자가 안 잘리게 그대로
@@ -26,7 +26,7 @@ const flips = (r) => ["환불", "시작전환불", "디파짓(가입/환불)"].i
 const widthOf = (k, rows) => {
   if (k === "코멘트") return ' class="fncmt"';
   const font = getComputedStyle(document.body).fontFamily, w = (px, x) => { ruler.font = `${px < 12 || k === "매출" || k === "결제상세" ? 600 : 400} ${px}px ${font}`; return ruler.measureText(x.replace(/[\d-]/g, "0")).width; }; // 표 숫자·줄표는 폭이 다 같음(0 기준). 날짜 칸에 적힌 안내문처럼 유난히 긴 글 하나 때문에 칸이 커지지 않게 위쪽도 막음
-  const n = Math.min(Math.round(W_[k] * (TIGHT.has(k) ? 3 : 1.7)), Math.max(W_[k], Math.ceil(Math.max(["전산입력", "할부개월"].includes(k) ? 0 : w(11.5, k) + 6, ...rows.map((r) => w(12, showOf(k, r.vals[k] ?? "")) + (OPTS[k] ? 32 : k === "매출" ? 14 : 13) + (k === "매출" && flips(r) ? 34 : 0))))));
+  const n = Math.min(Math.round(W_[k] * (TIGHT.has(k) ? 3 : 1.7)), Math.max(W_[k], Math.ceil(Math.max(["전산입력", "할부개월"].includes(k) ? 0 : w(11.5, k) + 6, ...rows.map((r) => w(12, showOf(k, r.vals[k] ?? "")) + (OPTS[k] ? 27 : k === "매출" ? 14 : k === "전화번호" ? 17 : 13) + (k === "매출" && flips(r) ? 34 : 0))))));
   return ` style="width:${n}px${TIGHT.has(k) ? "" : `;min-width:${n}px`}"`;
 };
 const safeKey = (name) => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(name || ""); const ext = m ? "." + m[1].toLowerCase() : ""; const base = (name || "file").slice(0, 40).replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9._-]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, ""); return `${Date.now()}_${base || "file"}${ext}`; }; // Storage 키는 ASCII 만
