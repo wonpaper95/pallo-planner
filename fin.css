@@ -171,3 +171,21 @@ body:not(.fnv) #fnView { display: none; }
 .fndlg .fnstepask legend { padding: 0 4px; } .fndlg .fnstepask label { flex-direction: row !important; align-items: center; gap: 6px !important; display: inline-flex !important; margin: 4px 16px 6px 0 !important; font-size: 15px !important; cursor: pointer; }
 .fndlg .fnstepask input { width: auto; padding: 0; margin: 0; accent-color: #e69138; }
 .fndlg .fnstepask label, .fndlg .fnstepask legend { color: var(--text); }
+/* 👆 눌러서 고르는 칸·창 (대표 12-24) */
+#fnView .fntbl th.fncmt { min-width: clamp(122px, 100vw - 1318px, 240px); } /* 코멘트: 맥북에선 결제상세보다 먼저 넓힘, 큰 화면에선 남는 폭 전부 */
+#fnView .fntbl td input.fnp { cursor: pointer; } #fnView .fntbl td input.fnp:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+#fnView .fntbl td.fnlong { max-width: 0; overflow: hidden; text-overflow: ellipsis; } /* 스탭페이 예정 줄의 긴 코멘트가 표를 밀지 않게 (전체는 마우스 올리면) */
+#fnPick { position: fixed; inset: auto; margin: 0; width: 336px; max-width: calc(100vw - 12px); max-height: calc(100vh - 12px); overflow-y: auto; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--float, var(--bg)); -webkit-backdrop-filter: blur(36px) saturate(180%); backdrop-filter: blur(36px) saturate(180%); color: var(--text); box-shadow: 0 10px 30px rgba(0, 0, 0, .22); font-size: 14px; }
+#fnPick.cal, #fnPick.lv { width: 292px; }
+#fnPick button { min-height: 34px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+#fnPick button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+#fnPick button.on { background: #493087; border-color: #493087; color: #fff; font-weight: 700; }
+#fnPick .pkl { display: flex; flex-wrap: wrap; gap: 6px; } #fnPick.lv .pkl { display: grid; grid-template-columns: repeat(5, 1fr); } #fnPick.lv button { padding: 4px 2px; }
+#fnPick .pkh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 15px; }
+#fnPick .pkg { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; } #fnPick .pkg button { padding: 0; border-color: transparent; font-variant-numeric: tabular-nums; } #fnPick .pkg i { font-style: normal; font-size: 12.5px; color: var(--sub); padding: 3px 0; }
+#fnPick .pkg button.now { border-color: var(--accent); font-weight: 700; }
+#fnPick .pkf { display: flex; align-items: center; gap: 8px; margin-top: 9px; } #fnPick .pkf small { color: var(--sub); font-size: 12.5px; margin-right: auto; } #fnPick .pkf button { min-height: 30px; font-size: 13px; }
+/* 🍽 지점 회식비 */
+#fnView .fnmeal .bad { color: var(--red); } #fnView .fnmealsum { font-size: 14px; font-variant-numeric: tabular-nums; } #fnView .fnmeal meter { width: 130px; height: 14px; }
+#fnView .fnmealwhy { margin: 0 0 8px; font-size: 13.5px; line-height: 1.6; } #fnView .fnmealwhy b:first-child { margin-right: 6px; }
+#fnView .fntbl td.fnwhy, #fnView .fntbl tbody tr:hover td.fnwhy { background: color-mix(in srgb, var(--red) 16%, transparent); outline: 2px solid var(--red); outline-offset: -2px; } #fnView .fntbl td.fnwhy input::placeholder { color: var(--red); opacity: 1; font-weight: 600; }

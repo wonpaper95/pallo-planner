@@ -9,6 +9,34 @@ const OPTS = {
   카드사: ["삼성", "현대", "국민", "신한", "비씨", "하나", "롯데", "농협", "우리", "기타"],
   할부개월: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
 };
+// 👆 눌러서 고르는 칸 (대표 12-24): 기본 목록 + 이 지점이 최근에 쓴 값(picks). 거래형태로 고르는 말(환불·분할·업그레이드…)이 붙은 멤버쉽과 회차(2/6)는 목록에 안 넣음 — 필요하면 칸에 그냥 적으면 됨
+const PICK = {
+  멤버쉽: ["Pro", "Plus", "Premium", "Pro Max", "Basic", "Lite", "1M", "2M", "3M", "A+", "H+", "VVIP", "VVIP+", "SL", "dep"],
+  언어: ["영어", "일본어", "중국어", "스페인어", "영어, 일본어"],
+  가입경로: ["인스타", "네이버", "검색", "지인소개", "친구소개", "구글", "페이스북", "당근", "유튜브", "카카오", "워크인", "재등록", "기타"],
+  Lv: ["0", "0.5", "0+", "1-", "1", "1+", "2-", "2", "2+", "3-", "3", "3+", "4-", "4", "4+", "5-", "5", "5+", "6", "7"],
+  상담자: [],
+  전산입력: ["o", "완", "미완"],
+  성별: ["남", "여"],
+  나이: ["10대", "20대", "30대", "40대", "50대", "60대", "70대"],
+};
+const ACTS = /환불|정산|분할|업그레이드|업글|다운그레이드|변경|양도|차액|고민|\d\s*\/\s*\d|>/;
+// now = 이 달 줄(한 번만 써도 나옴 — 새 이름을 적으면 다음 줄부터 고를 수 있게), past = 지난 두 달 줄(두 번 이상 쓴 것만 — 오타 거름). 대소문자·띄어쓰기만 다른 건 하나로
+function picks(k, now, past) {
+  const key = (v) => v.toLowerCase().replace(/\s+/g, ""), seen = new Set(PICK[k].map(key)), m = new Map();
+  for (const [rows, w] of [[now, 2], [past, 1]]) for (const vals of rows) {
+    const v = String(vals[k] ?? "").replace(/[\u0000-\u001f]/g, "").trim();
+    if (!v || v.length > 14 || seen.has(key(v)) || (k === "멤버쉽" && ACTS.test(v))) continue;
+    const x = m.get(key(v)) ?? { v, n: 0 }; x.n += w; m.set(key(v), x);
+  }
+  return [...PICK[k], ...[...m.values()].filter((x) => x.n >= 2).sort((a, b) => b.n - a.n || a.v.localeCompare(b.v, "ko")).slice(0, 20).map((x) => x.v)];
+}
+// 📅 달력 한 달: 일요일부터 7칸씩, 빈 칸은 "" (ym = 'YYYY-MM')
+function calDays(ym) {
+  const y = +ym.slice(0, 4), m = +ym.slice(5, 7), out = Array(new Date(y, m - 1, 1).getDay()).fill("");
+  for (let d = 1, n = new Date(y, m, 0).getDate(); d <= n; d++) out.push(`${ym}-${p2(d)}`);
+  return out;
+}
 // 칩 색 (시트와 같게): 환불·시작전환불 = 주황, 가입 = 초록, 나머지 = 회색
 const chip = (k, v) => k !== "거래형태" ? "" : v === "환불" || v === "시작전환불" ? "or" : v === "가입" ? "gr" : "";
 const SECTIONS = ["고정비", "변동비", "광고비", "행정조교", "전일조교", "상담조교", "본사지출", "지점기타지출"];
@@ -18,6 +46,9 @@ const isDeposit = (r) => r.kind === "cost" && String(r.vals.구분 ?? "").trim()
 // 📚 교재값: 회원에게 받은 교재 판매 금액 (신고 은서). 수익에는 더하고 매출·수수료·목표엔 안 넣음. 줄은 디파짓처럼 비용표(구분 = 이 값)에 저장
 const BOOK = "교재값";
 const isBook = (r) => r.kind === "cost" && String(r.vals.구분 ?? "").trim() === BOOK;
+// 🍽 지점 회식비 (대표 12-24): 지점마다 한 달 30만원. 조교·리더·멤버와 유대를 쌓는 데 쓰는 돈이라 진짜 비용 → 비용 합계에 들어감. 사유(비고 칸)를 꼭 적음
+const MEAL = "지점 회식비", MEAL_MAX = 300000;
+const isMeal = (r) => r.kind === "cost" && String(r.vals.구분 ?? "").trim() === MEAL;
 const toNum = (v) => {
   if (typeof v === "number") return v;
   const s = String(v ?? "").replace(/[₩,\s원]/g, "");
@@ -45,8 +76,9 @@ function problems(r) {
   const v = r.vals, need = r.kind === "sale" ? ["날짜", "멤버쉽", "매출", "이름", "거래형태", "결제수단", "상담자"] : ["사용처", "금액"];
   if (r.kind === "sale" && String(v.결제수단 ?? "").trim() === "카드") need.push("카드사", "할부개월");
   if (r.kind === "sale" && String(v.거래형태 ?? "").trim() === "가입") need.push("전화번호", "가입경로");
-  if (r.kind === "cost" && ["본사지출", "지점기타지출", DEPOSIT, BOOK].includes(String(v.구분 ?? "").trim())) need.push("날짜");
-  const out = need.filter((k) => empty(v[k])).map((k) => [k, "비었어요"]), ak = r.kind === "sale" ? "매출" : "금액";
+  if (r.kind === "cost" && ["본사지출", "지점기타지출", DEPOSIT, BOOK, MEAL].includes(String(v.구분 ?? "").trim())) need.push("날짜");
+  if (isMeal(r)) need.push("비고");
+  const out = need.filter((k) => empty(v[k])).map((k) => [k, k === "비고" ? "사유를 꼭 적어요" : "비었어요"]), ak = r.kind === "sale" ? "매출" : "금액";
   if (!empty(v[ak]) && toNum(v[ak]) === null) out.push([ak, "숫자만 적어요 (글자가 섞이면 합계에서 빠져요)"]); // 예: '228000(1/5)'
   else if (isRefund(r) && toNum(v[ak]) > 0) out.push([ak, "환불은 − 금액으로 (합계는 −로 셌어요)"]);
   if (stepNoTurn(r)) out.push(["코멘트", "스탭페이는 회차를 적어요 (예: 2/6 · 한 번에 다 결제면 1/1) — 매출 칸 [🔁 입력]으로 총액·개월을 적으면 자동으로 돼요"]);
@@ -154,5 +186,5 @@ function parseTsv(text) {
   return out;
 }
 const normCell = (h, v, month) => (h === "날짜" ? normDate(v, month) : NUMH.has(h) && v !== "" ? toNum(v) ?? v : v);
-window.FNC = { LABOR, adExtra, orangeSums, OWN_K, ownSum, ownCarry, isStep, stepNoTurn, stepFill, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
+window.FNC = { PICK, picks, calDays, MEAL, MEAL_MAX, isMeal, LABOR, adExtra, orangeSums, OWN_K, ownSum, ownCarry, isStep, stepNoTurn, stepFill, turnOf, nextDay, stepNext, toTsv, parseTsv, normCell, below, OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt };
 })();

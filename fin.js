@@ -5,7 +5,7 @@
 (() => {
 const FN = (window.FN = { team: null, month: null, rows: [], cfg: null, access: null, files: new Map(), plan: [], q: "", f: {}, miss: false, diffOnly: false, shell: "" });
 const V = () => document.getElementById("fnView");
-const { OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, toNum, normDate, summary, daily, amt, OWN_K, ownSum, ownCarry, LABOR, adExtra, orangeSums } = FNC;
+const { OPTS, chip, missing, problems, SALE_H, COST_H, SECTIONS, DEPOSIT, isDeposit, BOOK, isBook, MEAL, MEAL_MAX, isMeal, PICK, toNum, normDate, summary, daily, amt, OWN_K, ownSum, ownCarry, LABOR, adExtra, orangeSums } = FNC;
 const admin = () => myRole === "admin";
 const feePct = () => FN.cfg?.fee_pct ?? 7; // 결제수수료 % (지점 설정, 대표 12-03 5→7)
 const jo = () => myRole === "assistant";
@@ -18,7 +18,17 @@ const ymAdd = (m, n) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 
 const ymLabel = (m) => `${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월`;
 const NUMK = new Set(["매출", "금액", "근무시간"]);
 const COLS = "id, kind, vals, sort, files, updated_by, updated_at, sheet_diff, sheet_flag";
-const W_ = { 날짜: 52, 멤버쉽: 84, 매출: 88, 이름: 52, 언어: 36, 거래형태: 84, 결제수단: 70, 카드사: 52, 할부개월: 40, 결제상세: 86, 코멘트: 92, 가입경로: 52, Lv: 28, 전화번호: 96, 상담자: 46, 전산입력: 46, 성별: 28, 나이: 28, 사용처: 200, 금액: 100, 비고: 160, 근무시간: 60 }; // 맥북(1440~) 폭에 매출 18칸이 한 화면에
+const W_ = { 날짜: 44, 멤버쉽: 58, 매출: 70, 이름: 48, 언어: 46, 거래형태: 84, 결제수단: 70, 카드사: 52, 할부개월: 46, 결제상세: 70, 코멘트: 122, 가입경로: 56, Lv: 28, 전화번호: 88, 상담자: 42, 전산입력: 32, 성별: 28, 나이: 30, 사용처: 200, 금액: 100, 비고: 160, 근무시간: 60 }; // 가장 좁을 때 폭 — 맥북(1440~)에 매출 18칸이 한 화면에
+// 매출 표 칸 폭 = 이 달 글자에 딱 맞게, 남는 자리는 전부 코멘트로 (대표 12-24: 멤버쉽·매출 빈칸 줄이고 코멘트 넓게). 폭을 안 적은 칸(코멘트)이 남는 폭을 다 가져감
+const ruler = document.createElement("canvas").getContext("2d");
+const TIGHT = new Set(["언어", "거래형태", "결제수단", "카드사", "할부개월", "결제상세", "가입경로"]); // 화면이 좁으면 W_ 까지 줄어도 되는 칸. 나머지는 글자가 안 잘리게 그대로
+const flips = (r) => ["환불", "시작전환불", "디파짓(가입/환불)"].includes(String(r.vals.거래형태 ?? "").trim()) && (toNum(r.vals.매출) ?? 0) > 0; // 매출 칸에 [−로] 버튼이 붙는 줄
+const widthOf = (k, rows) => {
+  if (k === "코멘트") return ' class="fncmt"';
+  const font = getComputedStyle(document.body).fontFamily, w = (px, x) => { ruler.font = `${px < 12 || k === "매출" || k === "결제상세" ? 600 : 400} ${px}px ${font}`; return ruler.measureText(x.replace(/\d/g, "0")).width; }; // 표 숫자는 폭이 다 같음(0 기준). 날짜 칸에 적힌 안내문처럼 유난히 긴 글 하나 때문에 칸이 커지지 않게 위쪽도 막음
+  const n = Math.min(Math.round(W_[k] * (TIGHT.has(k) ? 2.3 : 1.7)), Math.max(W_[k], Math.ceil(Math.max(["전산입력", "할부개월"].includes(k) ? 0 : w(11.5, k) + 6, ...rows.map((r) => w(12, showOf(k, r.vals[k] ?? "")) + (OPTS[k] ? 32 : k === "매출" ? 16 : 13) + (k === "매출" && flips(r) ? 34 : 0))))));
+  return ` style="width:${n}px${TIGHT.has(k) ? "" : `;min-width:${n}px`}"`;
+};
 const safeKey = (name) => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(name || ""); const ext = m ? "." + m[1].toLowerCase() : ""; const base = (name || "file").slice(0, 40).replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9._-]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, ""); return `${Date.now()}_${base || "file"}${ext}`; }; // Storage 키는 ASCII 만
 
 FN.load = async function () {
@@ -41,10 +51,20 @@ FN.load = async function () {
     if (!f.error) for (const x of f.data) files.set(x.row_id, [...(files.get(x.row_id) ?? []), x]);
   }
   if (edits !== e0) return FN.load(); // 읽는 사이 칸을 고쳤으면 이 결과는 옛날 것 — 그대로 그리면 방금 쓰고 Tab 으로 떠난 칸이 빈칸으로 보임 (신고 마야)
+  recent(t, m);
   Object.assign(FN, { rows: r.data, cfg: c.data, access: a.data, files, plan: pl, own: ow, ads: ad?.error ? null : ad?.data ?? null });
   render();
   listen();
 };
+
+// 👆 고르는 목록 재료: 이 지점 지난 두 달 줄의 고르는 칸만 (이름·전화번호는 안 받음). 지점·달마다 한 번, 화면 여는 건 안 기다림
+const pasts = new Map();
+async function recent(t, m) {
+  const k = `${t}|${m}`; if (pasts.has(k) || !canEdit()) return;
+  pasts.set(k, []);
+  const { data, error } = await sb.from("fin_rows").select(Object.keys(PICK).map((x) => `${x}:vals->>${x}`).join(",")).eq("team_id", t).eq("kind", "sale").is("deleted_at", null).gte("month", ymAdd(m, -2)).lt("month", m).limit(1000);
+  if (error) pasts.delete(k); else pasts.set(k, data);
+}
 
 // 🔒 대표만 보는 고정비·변동비 (fin_owner, 대표 12-03) — 대표(admin) = 전 지점, 지점 대표(fin_owner_viewers — 구미 박혁) = 그 지점만 (DB 도 같게)
 // 볼 수 없으면 undefined(칸 없음), 못 읽으면 null. 이 달 줄이 없으면 가장 최근 달 것을 복사 (고정비 = 금액째, 변동비 = 항목만). 불러오기가 겹쳐도 한 번만 복사
@@ -189,16 +209,16 @@ function render() {
   V().querySelector("#fnQ")?.classList.toggle("hidden", gate);
   if (gate) { box.innerHTML = joGate(); return renderStatus(); }
   // 다시 그려도 적던 자리 그대로: 표 스크롤(가로·세로) + 지금 적고 있는 칸(포커스·글자·커서) — 안 하면 몇 자 치다 표가 맨 위로 튐 (신고 세연)
-  const a = document.activeElement, cur = box.contains(a) && a.matches?.("input[data-id][data-k], select[data-id][data-k], input[data-oid][data-ok]") ? { sel: a.dataset.oid ? `input[data-oid="${a.dataset.oid}"][data-ok="${a.dataset.ok}"]` : `input[data-id="${a.dataset.id}"][data-k="${a.dataset.k}"], select[data-id="${a.dataset.id}"][data-k="${a.dataset.k}"]`, v: a.value, s: a.selectionStart, e: a.selectionEnd } : null;
+  const a = document.activeElement, cur = box.contains(a) && a.matches?.("input[data-id][data-k], select[data-id][data-k], input[data-oid][data-ok]") ? { sel: a.dataset.oid ? `input[data-oid="${a.dataset.oid}"][data-ok="${a.dataset.ok}"]` : `input[data-id="${a.dataset.id}"][data-k="${a.dataset.k}"], select[data-id="${a.dataset.id}"][data-k="${a.dataset.k}"]`, v: a.value, s: a.selectionStart, e: a.selectionEnd, m: a.inputMode } : null;
   // ↑ 입력칸만 — [플래너 값 유지] 버튼도 data-id·data-k 가 있어 칸으로 착각 → 그 칸에 빈 값을 넣고 떠날 때 저장하던 것 (신고 마야)
   if (cur && composing) { pendingRender = true; return; } // 한글 조합 중엔 조합 끝나고 그림
   const keep = [...V().querySelectorAll(".fnscroll")].map((x) => [x.scrollLeft, x.scrollTop]);
-  box.innerHTML = summaryHtml() + ownHtml() + adsHtml() + (canEdit() ? diffHtml() : "") + (admin() ? accessHtml() : "") + saleHtml() + bookHtml() + costHtml() + depositHtml() + dailyHtml();
+  box.innerHTML = summaryHtml() + ownHtml() + adsHtml() + (canEdit() ? diffHtml() : "") + (admin() ? accessHtml() : "") + saleHtml() + bookHtml() + mealHtml() + costHtml() + depositHtml() + dailyHtml();
   V().querySelectorAll(".fnscroll").forEach((x, i) => { if (keep[i]) [x.scrollLeft, x.scrollTop] = keep[i]; });
   // pend = 다시 그리기 전에 적던 글자 → 칸 떠날 때 저장 (프로그램으로 넣은 값엔 change 가 안 와서)
   const el = cur && box.querySelector(cur.sel);
-  if (el) { if (el.value !== cur.v) { el.value = cur.v; el.dataset.pend = 1; } el.focus({ preventScroll: true }); try { if (cur.s != null) el.setSelectionRange(cur.s, cur.e); } catch {} }
-  renderStatus(); pinHeads(); paintSel();
+  if (el) { if (el.value !== cur.v) { el.value = cur.v; el.dataset.pend = 1; } if (cur.m) el.inputMode = cur.m; el.focus({ preventScroll: true }); try { if (cur.s != null) el.setSelectionRange(cur.s, cur.e); } catch {} }
+  renderStatus(); pinHeads(); paintSel(); placePick();
 }
 // 매출·비용 표(.fnfull)는 페이지째 스크롤 → 머리줄을 상단 바 밑에 붙임. 가로 스크롤 칸 안이라 sticky 가 안 먹어서 직접 옮김
 function pinHeads() {
@@ -237,6 +257,7 @@ function helpHtml() {
     <li><b>줄 넣기</b> 줄 오른쪽 끝 ${k("＋")} = 바로 아래에 빈 줄 (칸에서 ${k(MK + "Enter")}) · ${k("⧉")} = 이 줄을 복사해서 바로 아래에 (${k(MK + "Shift+Enter")}) · ${k("🗑")} = 줄 지우기 (시트에서도 지워져요). 여러 줄을 끌어서 고른 뒤 그 안의 ${k("🗑")} 를 누르면 고른 줄을 한 번에 지워요</li>
     <li><b>지운 줄 되살리기</b> 지운 바로 뒤 ${k(MK + "Z")} (칸 밖에서) · 지난 것은 위 ${k("🗑 지운 줄")} 에서 골라 되살려요 (시트에도 다시 써져요)</li>
     <li><b>칸 옮기기</b> ${k("↑")}${k("↓")} 위아래 줄 · ${k("Enter")} 아래 줄 (${k("Shift+Enter")} 위) · ${k("←")}${k("→")} 글 끝에서 옆 칸</li>
+    <li><b>👆 눌러서 고르기</b> 날짜 칸을 누르면 달력, 멤버쉽·언어·가입경로·Lv·상담자·전산입력·성별·나이 칸을 누르면 목록이 떠요. 목록에 없는 건 그 칸에 그냥 적으면 되고, 적은 건 다음 줄부터 목록에 나와요</li>
     <li><b>저장</b> 칸을 고치면 바로 저장되고 몇 초 뒤 우리 재무 시트로 넘어가요. 시트에 적은 건 5분마다 들어와요</li>
     <li><b>🔀 시트와 플래너가 다를 때</b> 플래너가 기준이에요 — 시트에서 이미 적힌 칸을 고치면 5분 안에 플래너 값으로 자동으로 되돌아가요 (고치려면 플래너에서). 시트에서 빈 칸을 채운 건 플래너로 들어와요. 시트에서 새로 적은 줄·지운 줄만 위에 알려 줘요</li>
     <li><b>🔁 스탭페이 주황 줄</b> 지난달 스탭페이 줄의 다음 회차가 이 달 같은 날에 주황으로 떠요 (회차는 멤버쉽·코멘트에 <b>2/6</b> 처럼 — 안 적으면 ⚠️). 결제됐으면 ${k("✓ 결제됨")} → 매출에 들어가요 · 안 됐으면 ${k("✕")} · 누르기 전엔 합계·시트에 안 들어가요. <b>새 스탭페이</b>는 ${k("🔁 + 스탭페이 신규")} (또는 결제수단에서 스탭페이 고르기) → 총 금액·개월만 적으면 매달 금액·회차가 들어가요</li>
@@ -310,7 +331,8 @@ const trOf = (r) => {
   const cls = [m.length && "fnmiss", step && "fnstep", r.sheet_flag && `fn${r.sheet_flag}`].filter(Boolean).join(" ");
   return [m, `<tr data-row="${r.id}" class="${cls}"${m.length ? ` title="⚠️ 확인할 칸: ${esc(p.map(([k, w]) => `${k}(${w})`).join(", "))}"` : ""}>`];
 };
-const missBtn = (n) => `<button class="btn ghost fnmissbtn ${FN.miss ? "on" : ""}" data-act="miss" title="꼭 있어야 할 칸(날짜·멤버쉽·매출·이름·거래형태·결제수단·상담자, 카드면 카드사·할부, 가입이면 전화번호·가입경로 / 비용은 사용처·금액)이 빈 줄 + 금액이 숫자가 아니거나 환불인데 + 금액인 줄">${FN.miss ? "✕ 모두 보기" : `⚠️ 덜 쓴·확인할 줄 <b>${n}</b>`}</button>`;
+const pickable = (k) => k === "날짜" || !!PICK[k];
+const missBtn = (n) => `<button class="btn ghost fnmissbtn ${FN.miss ? "on" : ""}" data-act="miss" title="꼭 있어야 할 칸(날짜·멤버쉽·매출·이름·거래형태·결제수단·상담자, 카드면 카드사·할부, 가입이면 전화번호·가입경로 / 비용은 사용처·금액, 회식비는 사유까지)이 빈 줄 + 금액이 숫자가 아니거나 환불인데 + 금액인 줄">${FN.miss ? "✕ 모두 보기" : `⚠️ 덜 쓴·확인할 줄 <b>${n}</b>`}</button>`;
 const clip = (r) => jo() ? "" : `<td class="fnclip"><button data-act="files" data-id="${r.id}" title="${admin() ? "📎 첨부 보기·올리기" : "📎 올리기 (열람은 대표님만)"}">📎${r.files ? `<i>${r.files}</i>` : ""}</button></td>`;
 const del = (r) => canEdit() ? `<td class="fndel"><button data-act="below" data-id="${r.id}" title="바로 아래에 빈 줄 넣기 (칸에서 ⌘/Ctrl+Enter)">＋</button><button data-act="dup" data-id="${r.id}" title="이 줄 통째로 복사해서 바로 아래에 (칸에서 ⌘/Ctrl+Shift+Enter)">⧉</button><button data-act="del" data-id="${r.id}" title="줄 지우기">🗑</button></td>` : "";
 const shortDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && v.slice(0, 4) === FN.month.slice(0, 4) ? v.slice(5).replace("-", "/") : v;
@@ -327,20 +349,21 @@ function cellIn(r, k, need) {
   }
   if (!canEdit()) return `<td class="${NUMK.has(k) ? "num" : ""} ${neg ? "neg" : ""}${nd}" title="${esc(dt)}">${esc(show)}</td>`;
   // 환불·시작전환불·디파짓(가입/환불)인데 매출이 + 면 칸을 주황으로 + [−로] 버튼 (신고 11-10). 환불정산은 + 가 맞아서 뺌 (신고 마야 11-10)
-  const flip = k === "매출" && ["환불", "시작전환불", "디파짓(가입/환불)"].includes(String(r.vals.거래형태 ?? "").trim()) && (toNum(v) ?? 0) > 0;
+  const flip = k === "매출" && flips(r);
+  const why = k === "비고" && need && isMeal(r); // 🍽 회식비 사유 안 적음 = 빨강 (대표 12-24)
   const step = k === "매출" && FNC.stepNoTurn(r); // 🔁 스탭페이인데 회차 없음 → 총액을 적었을 수 있어서 입력 창 버튼 (대표 12-12)
-  return `<td class="${nd}${flip || step ? " fnflip" : ""}" style="min-width:${(W_[k] ?? 80) + (step ? 60 : 0)}px">${flip || step ? "<span class=fnflipw>" : ""}<input size="1" data-id="${r.id}" data-k="${k}" value="${esc(show)}" title="${esc(dt || String(v))}" class="${NUMK.has(k) ? "num" : ""} ${neg ? "neg" : ""}" ${NUMK.has(k) ? 'inputmode="decimal"' : ""} >${flip ? `<button data-act="neg" data-id="${r.id}" title="환불이면 − 금액이에요 · 누르면 −${esc(show)} 로 바꿔요 (가입 디파짓이면 그대로 두세요)">−로</button></span>` : step ? `<button data-act="step" data-id="${r.id}" title="스탭페이 총 금액·개월을 적으면 이번 달 매출(매달 받는 금액)과 회차(1/6)를 넣어요 → 다음 달부터 자동으로 떠요">🔁 입력</button></span>` : ""}</td>`;
+  return `<td class="${nd}${why ? " fnwhy" : ""}${flip || step ? " fnflip" : ""}" style="min-width:${(W_[k] ?? 80) + (step ? 60 : 0)}px">${flip || step ? "<span class=fnflipw>" : ""}<input size="1" data-id="${r.id}" data-k="${k}" value="${esc(show)}" title="${esc(dt || String(v))}" class="${NUMK.has(k) ? "num" : ""} ${neg ? "neg" : ""}${pickable(k) ? " fnp" : ""}" ${NUMK.has(k) ? 'inputmode="decimal"' : pickable(k) && TOUCH ? 'inputmode="none"' : ""}${why ? ' placeholder="사유를 꼭 적어 주세요 (누구와 · 무엇을)"' : ""}>${flip ? `<button data-act="neg" data-id="${r.id}" title="환불이면 − 금액이에요 · 누르면 −${esc(show)} 로 바꿔요 (가입 디파짓이면 그대로 두세요)">−로</button></span>` : step ? `<button data-act="step" data-id="${r.id}" title="스탭페이 총 금액·개월을 적으면 이번 달 매출(매달 받는 금액)과 회차(1/6)를 넣어요 → 다음 달부터 자동으로 떠요">🔁 입력</button></span>` : ""}</td>`;
 }
-const planTr = (x) => `<tr class="fnplan" title="🔁 스탭페이 다음 회차 예정 — 결제됐으면 [✓ 결제됨] (누르기 전엔 합계·시트에 안 들어가요)">${SALE_H.map((k, i) => `<td class="${NUMK.has(k) ? "num" : ""}">${i ? "" : "🔁 "}${esc(showOf(k, x.vals[k] ?? ""))}</td>`).join("")}${jo() ? "" : "<td></td>"}${canEdit() ? `<td class="fnplanb"><button class="btn" data-act="plan-ok" data-pid="${x.id}">✓ 결제됨</button><button class="btn ghost" data-act="plan-no" data-pid="${x.id}" title="결제가 안 됐어요 (회원이 그만둠 등) — 🗑 지운 줄에서 되살릴 수 있어요">✕</button></td>` : ""}</tr>`;
+const planTr = (x) => `<tr class="fnplan" title="🔁 스탭페이 다음 회차 예정 — 결제됐으면 [✓ 결제됨] (누르기 전엔 합계·시트에 안 들어가요)">${SALE_H.map((k, i) => `<td class="${NUMK.has(k) ? "num" : k === "코멘트" ? "fnlong" : ""}"${k === "코멘트" ? ` title="${esc(x.vals[k] ?? "")}"` : ""}>${i ? "" : "🔁 "}${esc(showOf(k, x.vals[k] ?? ""))}</td>`).join("")}${jo() ? "" : "<td></td>"}${canEdit() ? `<td class="fnplanb"><button class="btn" data-act="plan-ok" data-pid="${x.id}">✓ 결제됨</button><button class="btn ghost" data-act="plan-no" data-pid="${x.id}" title="결제가 안 됐어요 (회원이 그만둠 등) — 🗑 지운 줄에서 되살릴 수 있어요">✕</button></td>` : ""}</tr>`;
 function saleHtml() {
   const rows = sorted("sale"), s = summary(rows, 0), pl = planRows(), ps = pl.reduce((n, x) => n + (toNum(x.vals.매출) ?? 0), 0);
   return `<section class="fnpanel"><div class="fngbar"><h3>매출 <small class="mut">${rows.length}건 · ${won(s.net)}</small>${pl.length ? ` <button class="btn ghost fnplango" data-act="plan-go" title="표 아래 주황 줄 — 결제됐으면 ✓ 결제됨">🔁 스탭페이 예정 ${pl.length}건 · ${won(ps)} <small>(합계 밖)</small></button>` : ""}</h3>${fSel()}${missBtn(visible().filter((r) => r.kind === "sale" && missing(r).length).length)}${canEdit() ? `<button class="btn ghost fnstepnew" data-act="step-new" title="스탭페이 할부 결제 — 총 금액·개월만 적으면 이번 달 매출(매달 받는 금액)과 회차(1/6)를 넣고, 다음 달부터 주황 줄로 자동으로 떠요">🔁 + 스탭페이 신규</button><button class="btn" data-act="add" data-kind="sale">+ 매출 줄</button>` : ""}</div>
-    <div class="fnscroll fnfull"><table class="fntbl"><thead><tr>${SALE_H.map((k) => `<th>${k}</th>`).join("")}${jo() ? "" : "<th>📎</th>"}${canEdit() ? "<th></th>" : ""}</tr></thead>
+    <div class="fnscroll fnfull"><table class="fntbl"><thead><tr>${SALE_H.map((k) => `<th${widthOf(k, rows)}>${k.replace(/^(전산|할부)(..)$/, "$1<wbr>$2")}</th>`).join("")}${jo() ? "" : '<th style="width:1px">📎</th>'}${canEdit() ? '<th style="width:1px"></th>' : ""}</tr></thead>
     <tbody>${rows.map((r) => { const [m, tr] = trOf(r); return `${tr}${SALE_H.map((k) => cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("") + pl.map(planTr).join("") || `<tr><td colspan="${SALE_H.length + 2}" class="mut fnnone">${FN.miss ? "덜 쓴 줄이 없어요 👍" : FN.q || FK.some((k) => FN.f[k]) ? "찾는 줄이 없어요" : "아직 없어요"}</td></tr>`}</tbody></table></div></section>`;
 }
 const ORANGE = new Set(["광고비", ...LABOR]); // 광고비·인건비 묶음 제목 = 주황 (대표 12-23)
 function costHtml() {
-  const rows = sorted("cost").filter((r) => !isDeposit(r) && !isBook(r)), s = summary(rows, 0), fee = boss() ? summary(visible(), feePct()).fee : 0;
+  const rows = sorted("cost").filter((r) => !isDeposit(r) && !isBook(r) && !isMeal(r)), s = summary(rows, 0), meals = sorted("cost").filter(isMeal), meal = meals.reduce((n, r) => n + amt(r), 0), fee = boss() ? summary(visible(), feePct()).fee : 0;
   const secs = [...SECTIONS, ...new Set(rows.map((r) => (r.vals.구분 || "").trim() || "기타").filter((x) => !SECTIONS.includes(x)))];
   const cols = COST_H.filter((k) => k !== "구분");
   const body = secs.map((sec) => {
@@ -351,7 +374,7 @@ function costHtml() {
       ${rs.map((r) => { const [m, tr] = trOf(r); return `${tr}${cols.map((k) => k === "근무시간" && sec !== "행정조교" ? "<td></td>" : cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("")}
       ${sec === "고정비" && boss() ? `<tr class="fnauto"><td></td><td>결제수수료 (순매출 × ${feePct()}%) <small class="mut">자동</small></td><td class="num">${fee.toLocaleString("ko-KR")}</td><td colspan="${cols.length - 1}"></td></tr>` : ""}</tbody>`;
   }).join("");
-  return `<section class="fnpanel"><div class="fngbar"><h3>비용 <small class="mut">${rows.length}건 · ${won(s.cost + fee)}${boss() ? " (수수료 포함)" : ""}</small></h3>${missBtn(visible().filter((r) => r.kind === "cost" && missing(r).length).length)}<small class="mut">행정조교는 근무시간을 적으면 금액 = 시급 ${(FN.cfg?.rate ?? 10320).toLocaleString("ko-KR")}원 × 시간</small></div>
+  return `<section class="fnpanel"><div class="fngbar"><h3>비용 <small class="mut">${rows.length + meals.length}건 · ${won(s.cost + meal + fee)}${[boss() && "수수료", meals.length && "회식비"].filter(Boolean).join("·").replace(/.+/, " ($& 포함)")}</small></h3>${missBtn(visible().filter((r) => r.kind === "cost" && missing(r).length).length)}<small class="mut">행정조교는 근무시간을 적으면 금액 = 시급 ${(FN.cfg?.rate ?? 10320).toLocaleString("ko-KR")}원 × 시간</small></div>
     <div class="fnscroll fnfull"><table class="fntbl fncost"><thead><tr>${cols.map((k) => `<th>${k}</th>`).join("")}${jo() ? "" : "<th>📎</th>"}${canEdit() ? "<th></th>" : ""}</tr></thead>${body}</table></div></section>`;
 }
 // 비용표에 저장하지만 따로 보여 주는 칸 (디파짓·교재값): 받으면 +, 돌려주면 −
@@ -366,6 +389,15 @@ function sideHtml(title, isIt, sec, nameCol, note, help) {
 const depositHtml = () => sideHtml("🧑‍🏫 리더 디파짓", isDeposit, DEPOSIT, "리더 이름", "합계에 안 들어가요", "받으면 + 금액, 돌려주면 − 금액으로 적어요");
 // 📚 교재값: 수익에만 더함 (매출·결제수수료·매출 목표 그대로)
 const bookHtml = () => sideHtml("📚 교재값", isBook, BOOK, "회원·교재", boss() ? "수익에만 더해요 (매출 목표엔 안 들어가요)" : "매출 목표엔 안 들어가요", "받으면 + 금액, 돌려주면 − 금액 · 멤버쉽 매출 줄엔 교재값을 빼고 적어요");
+// 🍽 지점 회식비: 한 달 30만원 중 얼마 썼는지 + 쓰는 기준 + 사유 안 적은 줄 빨강 (대표 12-24). 비용 합계에 들어감
+function mealHtml() {
+  const rows = sorted("cost").filter(isMeal), cols = ["날짜", "사용처", "금액", "비고"], used = rows.reduce((n, r) => n + amt(r), 0), left = MEAL_MAX - used, no = rows.filter((r) => missing(r).includes("비고")).length;
+  if (!rows.length && (!canEdit() || FN.miss)) return "";
+  return `<section class="fnpanel fnmeal"><div class="fngbar"><h3>🍽 지점 회식비 <small class="mut">한 달 ${won(MEAL_MAX)} · 비용 합계에 들어가요</small></h3><span class="fnmealsum">쓴 돈 <b>${won(used)}</b> · ${left < 0 ? `<b class="bad">${won(-left)} 넘었어요</b>` : `남은 돈 <b>${won(left)}</b>`}</span><meter min="0" max="${MEAL_MAX}" high="${MEAL_MAX - 1}" optimum="0" value="${Math.max(0, used)}"></meter>${no ? `<b class="bad">사유 안 적은 줄 ${no}개</b>` : ""}${canEdit() ? `<button class="btn" data-act="add" data-kind="cost" data-sec="${MEAL}">+ 줄</button>` : ""}</div>
+    <p class="fnmealwhy"><b>이런 데 써요</b> 조교님과 회식 · 리더분들과 친해지는 자리 · 멤버분들과 관계를 쌓는 이벤트 — 사람들과 유대를 쌓기 위한 돈이에요. <b>사유는 꼭 적어요</b> (누구와 · 무엇을)</p>
+    <div class="fnscroll"><table class="fntbl fncost"><thead><tr>${cols.map((k) => `<th>${k === "비고" ? "사유" : k}</th>`).join("")}${jo() ? "" : "<th>📎</th>"}${canEdit() ? "<th></th>" : ""}</tr></thead>
+    <tbody>${rows.map((r) => { const [m, tr] = trOf(r); return `${tr}${cols.map((k) => cellIn(r, k, m.includes(k))).join("")}${clip(r)}${del(r)}</tr>`; }).join("") || `<tr><td colspan="${cols.length + 2}" class="mut fnnone">${FN.q ? "찾는 줄이 없어요" : "아직 안 썼어요 — [+ 줄]로 적어 주세요"}</td></tr>`}</tbody></table></div></section>`;
+}
 function dailyHtml() {
   const d = daily(visible()), b = boss(), num = (n, neg) => `<td class="num ${neg && n < 0 ? "neg" : ""}">${n.toLocaleString("ko-KR")}</td>`;
   return `<section class="fnpanel"><details><summary>📅 관리자 체크 <span class="mut">날짜별 매출 · 비용${b ? " · 수익 · 누적" : ""}</span></summary>
@@ -386,7 +418,8 @@ async function saveCell(inp) {
     if (was === null || was === 0 || was === auto) patch.금액 = Math.round(rate * v);
   }
   inp.value = showOf(k, v); inp.title = String(v);
-  if ((await patchRow(r, patch)) && (k === "근무시간" || k === "거래형태" || NUMK.has(k))) render(); // 거래형태 바뀌면 [−로] 버튼 다시
+  const mark = inp.closest("td")?.classList.contains("fnneed") || (v === "" && missing({ ...r, vals: { ...r.vals, ...patch } }).includes(k)); // 꼭 적을 칸을 채우거나 비우면 표시(점선·빨강)도 바로 바뀌게
+  if ((await patchRow(r, patch)) && (mark || k === "근무시간" || k === "거래형태" || NUMK.has(k))) render(); // 거래형태 바뀌면 [−로] 버튼 다시
 }
 // 저장은 차례로, 바뀐 칸만 (fin_patch, 0077) — 줄 전체를 보내면 그사이 시트에서 고친 다른 칸이 되돌아감. 돌아온 vals(서버 최신)로 맞춤
 // r.vals 는 기다리기 전에 바로 바꿈 (화면 먼저)
@@ -399,6 +432,53 @@ async function patchRow(r, patch) {
   if (data && typeof data === "object") r.vals = { ...data, ...r._p };
   queueSync(); return true;
 }
+// 👆 눌러서 고르기 (대표 12-24): 날짜 = 달력, 멤버쉽·가입경로·Lv 같은 칸 = 목록. 칸은 그대로 입력칸이라 적기·복사·붙이기·방향키도 전처럼 됨
+// 창은 표 밖(body)에 하나만 두고 줄 id·칸 이름으로 칸을 다시 찾음 → 떠 있는 동안 시트 맞추기로 표를 다시 그려도 안 닫힘
+const TOUCH = matchMedia("(pointer: coarse)").matches; // 폰·패드: 칸을 눌러도 자판이 창을 안 가리게 (자판은 [✏️ 직접 적기])
+let pk = null; // { id, k, ym }
+const pkEl = () => document.getElementById("fnPick") ?? document.body.appendChild(Object.assign(document.createElement("div"), { id: "fnPick", popover: "manual" }));
+const pkInp = () => pk && V().querySelector(`input[data-id="${pk.id}"][data-k="${pk.k}"]`);
+function closePick() { if (!pk) return; pk = null; pkEl().hidePopover(); }
+function openPick(inp) {
+  const { id, k } = inp.dataset, d = normDate(inp.value, FN.month);
+  pk = { id, k, ym: /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0, 7) : FN.month }; drawPick();
+}
+function drawPick() {
+  const el = pkEl(), cur = pkInp()?.value.trim() ?? "", iso = pk.k === "날짜" ? normDate(cur, FN.month) : "", b = (v, on, cls = "", lab = v) => `<button type="button" tabindex="-1" data-v="${esc(v)}" class="${on ? "on" : ""} ${cls}">${esc(lab)}</button>`;
+  el.className = pk.k === "날짜" ? "cal" : pk.k === "Lv" ? "lv" : "";
+  el.innerHTML = (pk.k === "날짜"
+    ? `<div class="pkh"><button type="button" tabindex="-1" data-ym="-1" aria-label="지난달">‹</button><b>${ymLabel(pk.ym)}</b><button type="button" tabindex="-1" data-ym="1" aria-label="다음 달">›</button></div>
+      <div class="pkg">${[..."일월화수목금토"].map((x) => `<i>${x}</i>`).join("")}${FNC.calDays(pk.ym).map((x) => x ? b(x, x === iso, x === today() ? "now" : "", String(+x.slice(8))) : "<span></span>").join("")}</div>`
+    : `<div class="pkl">${FNC.picks(pk.k, FN.rows.filter((r) => r.kind === "sale").map((r) => r.vals), pasts.get(`${FN.team}|${FN.month}`) ?? []).map((v) => b(v, v === cur)).join("")}</div>`)
+    + `<div class="pkf">${pk.k === "날짜" ? b(today(), false, "", "오늘") : ""}${TOUCH ? `<button type="button" data-type="1">✏️ 직접 적기</button>` : `<small>${pk.k === "날짜" ? "칸에 12/5 처럼 적어도 돼요" : "없으면 칸에 바로 적어요"}</small>`}${cur ? b("", false, "", "비우기") : ""}</div>`;
+  if (!el.matches(":popover-open")) el.showPopover();
+  placePick();
+}
+function placePick() {
+  if (!pk) return;
+  const inp = pkInp(), el = pkEl(); if (!inp) return closePick();
+  const r = inp.getBoundingClientRect(), h = el.offsetHeight, below = r.bottom + 4 + h <= innerHeight - 6;
+  el.style.left = `${Math.max(6, Math.min(r.left, innerWidth - el.offsetWidth - 6))}px`;
+  el.style.top = `${Math.max(6, below ? r.bottom + 4 : r.top - 4 - h)}px`;
+}
+document.addEventListener("click", (e) => {
+  const c = e.target.closest?.("#fnPick button");
+  if (c) {
+    const inp = pkInp(); if (!inp) return closePick();
+    if (c.dataset.ym) { pk.ym = ymAdd(pk.ym, +c.dataset.ym); return drawPick(); }
+    closePick();
+    if (c.dataset.type) { inp.inputMode = "text"; inp.blur(); inp.focus(); return inp.select(); }
+    inp.value = c.dataset.v; inp.focus({ preventScroll: true }); return saveCell(inp);
+  }
+  const inp = !e.shiftKey && canEdit() && tdOf(e.target)?.querySelector("input.fnp"); if (!inp) return;
+  if (pk && pk.id === inp.dataset.id && pk.k === inp.dataset.k) closePick(); else openPick(inp); // 한 번 더 누르면 닫힘
+});
+document.addEventListener("mousedown", (e) => { if (!pk) return; if (e.target.closest?.("#fnPick")) e.preventDefault(); else if (tdOf(e.target)?.querySelector("[data-k]") !== pkInp()) closePick(); }); // 창을 눌러도 커서는 칸에 그대로
+document.addEventListener("focusin", (e) => { if (pk && !e.target.closest?.("#fnPick") && e.target !== pkInp()) closePick(); });
+document.addEventListener("input", (e) => { if (pk && e.target === pkInp()) closePick(); }); // 직접 적기 시작하면 닫음
+document.addEventListener("keydown", (e) => { if (pk && ["Escape", "Enter", "Tab"].includes(e.key)) closePick(); });
+addEventListener("scroll", placePick, { passive: true, capture: true });
+addEventListener("resize", placePick);
 // 📋 엑셀처럼 범위 (제안 #58 세연 + 대표 11-10): 칸을 끌거나 Shift+클릭 → 범위, ⌘C = 범위(아무것도 안 골랐으면 그 칸), ⌘Shift+C = 그 줄 전체
 // ⌘V = 누른 칸(범위면 왼쪽 위)부터 옆 칸·아래 줄로 채움, 줄이 모자라면 같은 표(비용은 같은 구분) 끝에 새 줄. 구글 시트에서 복사한 범위도 같음
 // 범위 단위 = tbody (매출 표 1개, 비용 표는 구분마다). FN.sel = { bi: tbody 번호, a: [줄 id, 칸 번호], b: [...] } — 다시 그려도 남게 id 로
@@ -475,7 +555,7 @@ async function pasteGrid(t, text) {
 }
 async function addRow(kind, sec, extra = {}) {
   const d = FN.month === ymNow() ? today() : "";
-  const vals = kind === "sale" ? { 날짜: d, ...extra } : { 구분: sec, 날짜: ["본사지출", "지점기타지출", DEPOSIT, BOOK].includes(sec) ? d : "" };
+  const vals = kind === "sale" ? { 날짜: d, ...extra } : { 구분: sec, 날짜: ["본사지출", "지점기타지출", DEPOSIT, BOOK, MEAL].includes(sec) ? d : "" };
   const sort = Math.max(FN.lastSort?.[kind] ?? 0, ...FN.rows.filter((r) => r.kind === kind).map((r) => r.sort)) + 1; // [+ 줄] 빨리 두 번 눌러도 같은 번호 안 나오게 (저장 기다리기 전에 잡아 둠)
   (FN.lastSort ??= {})[kind] = sort;
   const { data, error } = await sb.from("fin_rows").insert({ team_id: FN.team, month: FN.month, kind, vals, sort }).select(COLS).single();
