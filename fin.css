@@ -160,8 +160,8 @@ body:not(.fnv) #fnView { display: none; }
 @media (max-width: 900px) { #fnView .fnowngrid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { #fnView .fnowncards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* 🔁 스탭페이 입력 (12-12) */
-#fnView .fngbar .fnstepnew { color: #2f6b1f; border-color: #6aa84f; background: #eef6ea; font-weight: 700; } #fnView .fngbar .fnstepnew + .btn { margin-left: 0; }
-[data-theme="dark"] #fnView .fngbar .fnstepnew { color: inherit; background: color-mix(in srgb, #6aa84f 25%, transparent); }
+#fnView :is(.fngbar, .fnfoot) .fnstepnew { color: #2f6b1f; border-color: #6aa84f; background: #eef6ea; font-weight: 700; } #fnView .fngbar .fnstepnew + .btn { margin-left: 0; }
+[data-theme="dark"] #fnView :is(.fngbar, .fnfoot) .fnstepnew { color: inherit; background: color-mix(in srgb, #6aa84f 25%, transparent); }
 .fndlg select { padding: 7px 9px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; }
 .fndlg input[name="total"], .fndlg input[name="pay"] { font-size: 16px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .fndlg .fnstepsum { background: #eef6ea; border: 1px solid #b6d7a8; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.7; margin: 4px 0 0; }
@@ -192,6 +192,9 @@ body:not(.fnv) #fnView { display: none; }
 #fnPick .pkg { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; } #fnPick .pkg button { padding: 0; border-color: transparent; font-variant-numeric: tabular-nums; } #fnPick .pkg i { font-style: normal; font-size: 12.5px; color: var(--sub); padding: 3px 0; }
 #fnPick .pkg button.now { border-color: var(--accent); font-weight: 700; }
 #fnPick .pkf { display: flex; align-items: center; gap: 8px; margin-top: 9px; } #fnPick .pkf small { color: var(--sub); font-size: 12.5px; margin-right: auto; } #fnPick .pkf button { min-height: 30px; font-size: 13px; }
+/* 표 아래 왼쪽 [+ 매출 줄] (대표 12-24: 화면을 내리면 위 버튼이 안 보임) — 표를 보는 동안 화면 맨 아래에 붙어 있다가, 끝까지 내리면 마지막 줄 밑에 놓임 */
+#fnView .fnfoot { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 8px; margin: 0 -10px -10px; padding: 8px 10px; border-radius: 0 0 12px 12px; background: var(--float, var(--panel)); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+#fnView .fnpanel:has(> .fnfoot) .fntbl :is(input, select) { scroll-margin-bottom: 72px; } /* 새 줄·Enter 로 옮긴 칸이 버튼 뒤에 안 숨게 */
 /* 🍽 지점 회식비 */
 #fnView .fnmeal .bad { color: var(--red); } #fnView .fnmealsum { font-size: 14px; font-variant-numeric: tabular-nums; } #fnView .fnmeal meter { width: 130px; height: 14px; }
 #fnView .fnmealwhy { margin: 0 0 8px; font-size: 13.5px; line-height: 1.6; } #fnView .fnmealwhy b:first-child { margin-right: 6px; }
