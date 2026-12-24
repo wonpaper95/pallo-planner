@@ -20,7 +20,7 @@ section.closed .list { display: none; }
 .it input { width: 15px; height: 15px; margin: 2px 0 0; flex: none; accent-color: var(--green); }
 .it .t { flex: 1; min-width: 0; } .it.done .t { color: var(--sub); text-decoration: line-through; }
 .it.hot:not(.done) .t { color: var(--red); font-weight: 700; }
-.it.imp:not(.done) .t { color: #ff8c1a; font-weight: 700; }
+.it.imp:not(.done) .t { color: var(--red); font-weight: 700; }
 .it.red { background: color-mix(in srgb, #ff4d4f 12%, transparent); } .it.green { background: color-mix(in srgb, var(--green) 12%, transparent); } .it.yellow { background: color-mix(in srgb, #e9c23b 16%, transparent); }
 .tag { font-size: 11px; padding: 0 6px; border-radius: 5px; white-space: nowrap; border: 1px solid var(--line); color: var(--sub); margin-left: 4px; }
 .tag.soon { background: var(--orange); border-color: var(--orange); color: #fff; } .tag.over { background: var(--red); border-color: var(--red); color: #fff; }
@@ -42,7 +42,7 @@ footer { color: var(--sub); font-size: 11px; text-align: center; padding: 4px 0 
 .qb { font-size: 11.5px; padding: 0 6px; border-radius: 5px; white-space: nowrap; border: 1px solid var(--line); color: var(--text); font-variant-numeric: tabular-nums; text-decoration: none; }
 .qb.empty { opacity: .45; border-color: transparent; padding: 0 3px; } .it:hover .qb.empty { opacity: 1; border-color: var(--line); }
 .qb.soon { background: var(--orange); border-color: var(--orange); color: #fff; } .qb.over { background: var(--red); border-color: var(--red); color: #fff; } .qb.run { background: var(--green); border-color: var(--green); color: #fff; }
-.star { flex: none; font-size: 15px; line-height: 1.2; color: var(--sub); padding: 0 2px; } .star.on { color: #ff8c1a; }
+.star { flex: none; font-size: 15px; line-height: 1.2; color: var(--sub); padding: 0 2px; } .star.on { color: var(--red); }
 body.off-start [data-act=start], body.off-est [data-act=est], body.off-timer [data-act=timer]:not(.cd), body.off-dl [data-act=dl], body.off-star .star { display: none; }
 .pop { position: fixed; z-index: 40; width: 236px; padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
 .pop.dlpop { width: 300px; } .pop.dlpop .grid button { font-size: 12.5px; }
@@ -77,14 +77,14 @@ section { background: var(--panel); border: 1px solid var(--edge); border-radius
 .it { border-radius: 8px; }
 .it input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--ckb); background: transparent; cursor: pointer; }
 .it input[type=checkbox]:checked { background: var(--yellow) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='%231a1600' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; border-color: var(--yellow); }
-.it.hot:not(.done) .t { color: var(--t-red); } .it.imp:not(.done) .t { color: var(--t-ora); }
+.it.hot:not(.done) .t { color: var(--t-red); } .it.imp:not(.done) .t { color: var(--t-red); }
 .it.red { background: rgba(255,80,80,.12); } .it.green { background: rgba(69,214,160,.12); } .it.yellow { background: rgba(224,209,32,.14); }
 .tag, .qb { border-radius: 99px; border-color: var(--edge); }
 .tag.soon, .qb.soon { background: rgba(255,170,60,.22); color: var(--t-ora); border-color: rgba(255,170,60,.4); }
 .tag.over, .qb.over { background: var(--red); color: #fff; border-color: var(--red); }
 .tag.run, .qb.run { background: var(--green); color: #fff; border-color: var(--green); }
 .tag.team { background: rgba(69,214,160,.17); color: var(--t-green); border-color: rgba(69,214,160,.34); } .tag.asg { background: rgba(94,155,255,.18); color: var(--t-blue); border-color: rgba(94,155,255,.36); }
-.star.on { color: var(--yellow); }
+.star.on { color: var(--red); }
 .it .who { background: rgba(224,209,32,.16); color: var(--t-yel); border: 1px solid rgba(224,209,32,.36); }
 .done-all { background: rgba(69,214,160,.16); border: 1px solid rgba(69,214,160,.3); border-radius: 12px; }
 #addInput { border-radius: 99px; border-color: var(--edge); background: var(--fill); padding: 6px 12px; }
