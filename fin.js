@@ -25,9 +25,10 @@ const TIGHT = new Set(["언어", "거래형태", "결제수단", "카드사", "�
 const flips = (r) => ["환불", "시작전환불", "디파짓(가입/환불)"].includes(String(r.vals.거래형태 ?? "").trim()) && (toNum(r.vals.매출) ?? 0) > 0; // 매출 칸에 [−로] 버튼이 붙는 줄
 const widthOf = (k, rows) => {
   if (k === "코멘트") return ' class="fncmt"';
-  const font = getComputedStyle(document.body).fontFamily, w = (px, x) => { ruler.font = `${px < 12 || k === "매출" || k === "결제상세" ? 600 : 400} ${px}px ${font}`; return ruler.measureText(x.replace(/[\d-]/g, "0")).width; }; // 표 숫자·줄표는 폭이 다 같음(0 기준). 날짜 칸에 적힌 안내문처럼 유난히 긴 글 하나 때문에 칸이 커지지 않게 위쪽도 막음
-  const n = Math.min(Math.round(W_[k] * (TIGHT.has(k) ? 3 : 1.7)), Math.max(W_[k], Math.ceil(Math.max(["전산입력", "할부개월"].includes(k) ? 0 : w(11.5, k) + 6, ...rows.map((r) => w(12, showOf(k, r.vals[k] ?? "")) + (OPTS[k] ? 27 : k === "매출" ? 14 : k === "전화번호" ? 17 : 13) + (k === "매출" && flips(r) ? 34 : 0))))));
-  return ` style="width:${n}px${TIGHT.has(k) ? "" : `;min-width:${n}px`}"`;
+  const font = getComputedStyle(document.body).fontFamily, w = (px, x) => { ruler.font = `${px < 12 || k === "매출" || k === "결제상세" ? 600 : 400} ${px}px ${font}`; return ruler.measureText(x.replace(/[\d/-]/g, "0")).width; }; // 표 숫자·줄표·빗금은 폭이 다 같음(0 기준). 날짜 칸에 적힌 안내문처럼 유난히 긴 글 하나 때문에 칸이 커지지 않게 위쪽도 막음
+  const head = Math.max(W_[k], ["전산입력", "할부개월"].includes(k) ? 0 : Math.ceil(w(11.5, k) + 6)), n = Math.min(Math.round(W_[k] * (TIGHT.has(k) ? 3 : 1.7)), Math.ceil(Math.max(0, ...rows.map((r) => w(12, showOf(k, r.vals[k] ?? "")) + (OPTS[k] ? 27 : k === "매출" ? 14 : k === "전화번호" ? 17 : 13) + (k === "매출" && flips(r) ? 34 : 0)))));
+  const px = pickable(k) ? `max(${head}px, calc(${n}px + var(--pkw)))` : `${Math.max(head, n)}px`; // --pkw = ▾ 자리 (fin.css, 화면 폭마다 다름)
+  return ` style="width:${px}${TIGHT.has(k) ? "" : `;min-width:${px}`}"`;
 };
 const safeKey = (name) => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(name || ""); const ext = m ? "." + m[1].toLowerCase() : ""; const base = (name || "file").slice(0, 40).replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9._-]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, ""); return `${Date.now()}_${base || "file"}${ext}`; }; // Storage 키는 ASCII 만
 
