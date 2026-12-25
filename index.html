@@ -821,10 +821,11 @@ dialog .ttl { font-size: 17px; font-weight: 600; }
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=202612251207"></script>
+<script src="embed-login.js?v=202612251207"></script>
 <script src="week.js?v=202612251207"></script>
 <script src="pick.js?v=202612251207"></script>
 <script>
-const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
+const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, globalThis.SB_OPTIONS || {}); // SB_OPTIONS: 전산 안에 끼웠을 때만 (embed-login.js)
 { // 👀 매니저 화면 보기 중엔 그 사람 것을 못 바꾸게: tasks 쓰기·쓰기 rpc 를 앞에서 끊는다
   const RO = { data: null, error: { message: "👀 매니저 화면 보기 중엔 보기만 돼요" } };
   const stub = () => { const q = { then: (ok) => ok(RO) }; for (const m of ["select", "single", "maybeSingle", "eq", "in", "order", "limit"]) q[m] = () => q; return q; };
