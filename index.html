@@ -1102,7 +1102,8 @@ $("#pwForm").onsubmit = async (e) => {
   if (pwForced) await sb.rpc("clear_temp_pw");
   $("#pwDlg").close(); toast("🔑 비밀번호를 바꿨어요. 다음부터 새 비밀번호로 로그인하세요");
 };
-$("#outBtn").onclick = async () => { try { localStorage.removeItem("jo-token"); } catch {} await sb.auth.signOut({ scope: "local" }); location.replace(location.pathname); }; // reload 면 주소창 ?jo= 로 조교 재로그인됨
+const goHome = () => (document.documentElement.classList.contains("embed") ? location.reload() : location.replace(location.pathname)); // 끼운 화면(?embed=1)은 주소를 지우면 전체 메뉴가 나와서 그대로 새로고침
+$("#outBtn").onclick = async () => { try { localStorage.removeItem("jo-token"); } catch {} await sb.auth.signOut({ scope: "local" }); goHome(); }; // reload 면 주소창 ?jo= 로 조교 재로그인됨
 
 // ── 불러오기 ──
 // ✏️ 할 일 칸에 적는 중이거나 아직 저장 안 된 새 줄(id 음수)이 있으면 화면을 새로 그리지 않음 — 적던 글이 날아감. dirty 로 남겨 두면 다 적은 뒤(focusout) 다시 부름
@@ -2590,7 +2591,7 @@ const inField = () => !!document.activeElement?.matches?.("input:not([type=check
 const vcheck = () => document.visibilityState === "visible" && !inField() && checkVer();
 checkVer(); document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkVer());
 addEventListener("focus", vcheck); addEventListener("pageshow", vcheck); addEventListener("online", vcheck); setInterval(vcheck, 60000);
-sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { me = null; snapDrop(); location.replace(location.pathname); } }); // ?jo= 빼고 — 조교 기기는 boot 가 기억한 jo-token 으로 다시 들어감
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { me = null; snapDrop(); goHome(); } }); // ?jo= 빼고 — 조교 기기는 boot 가 기억한 jo-token 으로 다시 들어감
 document.addEventListener("DOMContentLoaded", boot); // 아래 <script src> 가 다 돈 뒤 — 바로 부르면 데이터가 스크립트보다 빨리 온 첫 로드에 없는 전역(REF 등)을 씀 (뒤 스크립트들은 로드 시점에 me·myRole 안 씀)
 </script>
 <script src="sales.js?v=202612241431"></script>

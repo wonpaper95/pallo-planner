@@ -2,6 +2,8 @@
 // <head> 에서 CSS 보다 먼저 실행 → 깜빡임 없음. html[data-theme] 를 glass.css·widget.css 가 읽음.
 // 🎨 디자인(10-31): html[data-skin] 을 skins.css 가 읽음. 고르면 계정 prefs.skin 에 저장(index.html) + 여기 localStorage 에 복사(로그인 전 첫 화면용).
 // 디자인마다 모드 하나로 고정 → 🌗 버튼 숨김. 리퀴드 글래스(기본)만 🌗 그대로.
+// 🧩 ?embed=1: 전산(pallo-office) 안에 끼운 화면 — 메뉴·상단 단추를 숨기고 탭 하나만 보여 줌 (모양은 sidebar.css 맨 아래)
+if (/[?&]embed=1(&|$)/.test(location.search)) document.documentElement.classList.add("embed");
 (() => {
   const KEY = "planner-theme", SKEY = "planner-skin", MODES = { auto: ["🌗", "자동"], dark: ["🌙", "다크"], light: ["☀️", "라이트"] };
   // [이름, 모드, 미리보기 색 3개, Google Fonts family (없으면 기기 글꼴)]

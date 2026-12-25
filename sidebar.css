@@ -30,3 +30,7 @@ body:is(.mv, .tv, .bv, .sv, .blv, .mkv, .psv, .lkv, .ctv, .qav, .idv, .dtv, .bnv
 body.side-on .seg .nw { float: right; visibility: hidden; margin: -4px -6px -4px 6px; padding: 2px 7px; border-radius: 6px; font-size: 18px; line-height: 1.3; color: var(--text); opacity: .75; }
 body.side-on .seg button:hover .nw { visibility: visible; } body.side-on .seg .nw:hover { background: var(--hover); opacity: 1; }
 @media (hover: none) { .seg .nw { display: none; } }
+/* 🧩 전산 안에 끼운 화면(?embed=1, theme.js 가 html.embed 를 붙임): 이름·로그아웃만 남김 (공용 컴퓨터에서 로그아웃은 할 수 있어야 함) */
+html.embed body #app { padding-left: 0; } html.embed body header { margin-left: 0; padding-block: 6px; }
+html.embed body .seg, html.embed #updBar { display: none !important; }
+html.embed header > :not(#me, #outBtn, #previewBar) { display: none !important; }
