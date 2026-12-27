@@ -4,7 +4,8 @@
 // 전산이 아닌 사이트가 끼우면 빌리지 않는다(로그인된 화면을 몰래 끼워 누르게 하는 것 막기). 못 빌리는 브라우저는 전처럼 틀 안에서 따로 로그인.
 (() => {
   const top = location.ancestorOrigins;
-  if (top?.length !== 1 || top[0] !== "https://pallo-office.netlify.app" || !document.requestStorageAccess) return;
+  // 전산 새 주소(맥미니, 12-27)와 옛 주소. 옛 주소를 닫으면 뒤의 것은 뺀다
+  if (top?.length !== 1 || !["https://macmini.tail3ae42c.ts.net", "https://pallo-office.netlify.app"].includes(top[0]) || !document.requestStorageAccess) return;
   let own; try { own = { localStorage, locks: navigator.locks }; } catch { return; }
   const box = document.requestStorageAccess({ localStorage: true, locks: true }).then((h) => (h?.localStorage && h.locks ? h : own), () => own);
   globalThis.SB_OPTIONS = { auth: {

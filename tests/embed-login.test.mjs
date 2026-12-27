@@ -20,8 +20,11 @@ test("브라우저가 거절하거나 저장소를 안 주면 틀 안 저장소�
     const x = load({ ask }); assert.equal(await x.auth.storage.getItem("t"), "틀"); await x.auth.lock("L", -1, async () => {}); assert.deepEqual(x.log, ["틀:L"]);
   }
 });
+test("전산 새 주소(맥미니)에서도 빌림", async () => {
+  const x = load({ top: ["https://macmini.tail3ae42c.ts.net"] }); assert.equal(await x.auth.storage.getItem("t"), "원래주소");
+});
 test("전산이 아니면 묻지도 않고 전과 똑같이", () => {
-  for (const top of [[], ["https://evil.example"], ["https://pallo-office.netlify.app.evil.example"], [OFFICE, "https://evil.example"], ["http://pallo-office.netlify.app"]]) {
+  for (const top of [[], ["https://evil.example"], ["https://pallo-office.netlify.app.evil.example"], [OFFICE, "https://evil.example"], ["http://pallo-office.netlify.app"], ["https://macmini.tail3ae42c.ts.net:10000"], ["http://macmini.tail3ae42c.ts.net"]]) {
     const x = load({ top }); assert.equal(x.auth, undefined, String(top)); assert.equal(x.asked.length, 0);
   }
   assert.equal(load({ noApi: true }).auth, undefined);
