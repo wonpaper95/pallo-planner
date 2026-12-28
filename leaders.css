@@ -247,24 +247,22 @@ body:not(.ldv) #ldView { display: none; }
 #ldView .nameed { cursor: text; border-radius: 4px; border-bottom: 1px dashed color-mix(in srgb, currentColor 35%, transparent); }
 #ldView .nameed:hover { background: rgba(73, 48, 135, .08); box-shadow: 0 0 0 1.5px rgba(73, 48, 135, .35); }
 #ldView .nameed .ldin { width: 130px; max-width: 100%; }
-/* 📋 오늘·내일 칩 오와열 (은서 11-04): 칩은 같은 폭 칸, 칩 안은 이름 · 레벨 · 언어 · 📞 · 대타 순서로 같은 자리. 폰은 대타가 다음 줄 */
+/* 📋 오늘·내일 칩 오와열 (은서 11-04): 칩은 같은 폭 칸, 칩 안은 이름 · 레벨 · 언어 · 대타 순서로 같은 자리, 📞 번호는 이름 아래(비고 앞, 마야 #91 12-28). 폰은 대타가 다음 줄 */
 #ldView .ldday .tdc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(350px, 100%), 1fr)); gap: 6px; }
-body.is-assist #ldView .ldday .tdc { grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); }
-#ldView .ldday span.cfm { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 6px 0 0; min-width: 0; max-width: none; }
+#ldView .ldday span.cfm { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 6px 0 0; min-width: 0; max-width: none; border-radius: 18px; }
 #ldView .ldday span.cfm > button[data-cfm], #ldView .ldday .vcn { flex: 1 1 200px; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 5px 4px 5px 11px; font-size: 13.5px; }
 #ldView .ldday span.cfm > button[data-cfm] > b:not(.cfnote), #ldView .ldday .vcn > button { flex: 1; min-width: 0; white-space: normal; word-break: keep-all; }
 #ldView .ldday .vcn > button { all: unset; flex: 1; min-width: 0; cursor: pointer; }
 #ldView .ldday .cfm .lv, #ldView .ldday .cfm .lg { flex: none; width: 44px; margin-left: 0; box-sizing: border-box; text-align: center; }
-#ldView .ldday .cfm .tel { flex: none; width: 24px; margin-left: 0; text-align: center; }
-#ldView .ldday .cfm > button.tel { padding: 0; }
+#ldView .ldday .cfl2 { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; box-sizing: border-box; padding: 0 12px 4px 13px; }
+#ldView .ldday .cfl2 .tel { flex: none; margin-left: 0; } #ldView .ldday .cfl2 .cfnt { flex: 1 1 150px; min-width: 0; padding: 0; }
 #ldView .ldday .cfm > button.vcedit { all: unset; cursor: pointer; flex: none; padding: 2px 4px; font-size: 12px; opacity: .55; } #ldView .ldday .cfm > button.vcedit:hover { opacity: 1; } /* 이름 적어 둔 빈자리 칩: 이름 옆 ✏️ (신고 은서 11-15) */
 #ldView .ldday .cfm.cov { border-style: dashed; } /* 정식 리더가 아니라 조교 등이 대신 들어온 칸 = 점선으로 구분만 */
-#ldView .ldday .cfm .tel.num { width: 112px; }
 #ldView .ldday .cfr { flex: none; display: flex; align-items: center; gap: 3px; margin-left: auto; }
 #ldView .ldday .cfm [data-sub], #ldView .ldday .cfm .subslot { min-width: 120px; box-sizing: border-box; }
 #ldView .ldday .cfr .sl1 { width: 64px; } #ldView .ldday .cfr .sl2 { width: 30px; }
 #ldView .ldday .cfm .cflate { flex: none; width: 30px; max-width: 30px; }
-@media (max-width: 760px) { /* 폰: 시간은 칩 위 한 줄 → 칩 폭 확보, 360px 폰에서도 📞 까지 첫 줄 */
+@media (max-width: 760px) { /* 폰: 시간은 칩 위 한 줄 → 칩 폭 확보 */
   #ldView .ldday .tdrow { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   #ldView .ldday .tdrow > b { padding-top: 2px; }
   #ldView .ldday span.cfm > button[data-cfm], #ldView .ldday .vcn { flex-basis: 150px; }
@@ -276,7 +274,7 @@ body.is-assist #ldView .ldday .tdc { grid-template-columns: repeat(auto-fill, mi
 /* 📞 연락처 창 */
 #ldView button.tel { all: unset; cursor: pointer; margin-left: 4px; font-size: 11px; border-radius: 6px; }
 #ldView button.tel:hover { background: var(--hover); } #ldView button.tel:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#ldView button.tel.num { color: var(--sub); font-size: 12px; white-space: nowrap; }
+#ldView button.tel.num { color: var(--sub); font-size: 13px; white-space: nowrap; }
 #ldTelPop { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: 240px; max-width: calc(100vw - 16px); padding: 12px 14px; background: var(--float, var(--bg)); -webkit-backdrop-filter: blur(36px) saturate(180%); backdrop-filter: blur(36px) saturate(180%); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .22); }
 #ldTelPop > b { display: block; padding-right: 24px; overflow-wrap: anywhere; }
 #ldTelPop .ldtelno { margin: 4px 0 10px; font-size: 20px; font-weight: 700; color: var(--accent); user-select: all; white-space: nowrap; }
