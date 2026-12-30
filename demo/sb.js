@@ -166,7 +166,7 @@
       signUp: async () => ({ data: { session, user }, error: null }),
       setSession: async () => ({ data: { session, user }, error: null }),
       signOut: async () => { toastLate("체험판에서는 로그아웃이 없어요"); return { error: null }; },
-      updateUser: async () => ({ data: { user }, error: null }),
+      updateUser: async (x) => { user.user_metadata = { ...user.user_metadata, ...x?.data }; return { data: { user }, error: null }; },
     },
   };
   const toastLate = (m) => window.toast?.(m);
