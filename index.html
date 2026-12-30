@@ -306,7 +306,7 @@ body.off-drag .grip, body.off-star .star { visibility: hidden; overflow: hidden;
 header #fbBtn { background: #f04438; border-color: #f04438; color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgba(240, 68, 56, .35); } /* 🐞 신고·제안 눈에 띄게 */
 header #fbBtn:hover { background: #d92d20; }
 /* 월간 보기 (애플 캘린더 모양) */
-body.mv .layout, body.tv .layout, body.bv .layout, body.sv .layout, body.blv .layout, body.mkv .layout, body.psv .layout, body.lkv .layout, body.ctv .layout, body.qav .layout, body.idv .layout, body.dtv .layout, body.bnv .layout, body.ldv .layout, body.smv .layout, body.eduv .layout, body.rpv .layout, body.jgv .layout, body.jcv .layout, body.mcv .layout, body.tkv .layout, body.wrv .layout, body.fnv .layout, body.gxv .layout, body.atv .layout, body.mtv .layout, body.lev .layout, body.incv .layout, body.svyv .layout { display: none; }
+body.mv .layout, body.tv .layout, body.bv .layout, body.sv .layout, body.blv .layout, body.mkv .layout, body.psv .layout, body.lkv .layout, body.ctv .layout, body.qav .layout, body.idv .layout, body.dtv .layout, body.bnv .layout, body.ldv .layout, body.smv .layout, body.eduv .layout, body.rpv .layout, body.jgv .layout, body.jcv .layout, body.mcv .layout, body.tkv .layout, body.wrv .layout, body.fnv .layout, body.gxv .layout, body.atv .layout, body.clv .layout, body.mtv .layout, body.lev .layout, body.incv .layout, body.svyv .layout { display: none; }
 body:not(.bv) #boardView { display: none; }
 /* 📌 매니저체크리스트 탭 (주간 탭 고정업무 상자를 옮김, 11-11) + 주간 탭 한 줄 */
 body:not(.mcv) #mcView { display: none; } #mcView { max-width: 1080px; margin: 0 auto; padding: 16px 20px 100px; }
@@ -500,7 +500,7 @@ body:not(.tv) #teamView { display: none; }
 }
 /* 주간 화면 SUN 밑 달력: 같은 월 달력을 조금 작게 */
 #somedayView { display: none; max-width: 1200px; margin: 0 auto; padding: 0 24px 100px; } /* 🌱 주간·월간 맨 아래만 */
-body:not(.tv):not(.bv):not(.sv):not(.blv):not(.mkv):not(.psv):not(.lkv):not(.ctv):not(.qav):not(.idv):not(.dtv):not(.bnv):not(.ldv):not(.smv):not(.eduv):not(.rpv):not(.jgv):not(.jcv):not(.mcv):not(.tkv):not(.wrv):not(.fnv):not(.gxv):not(.atv):not(.mtv):not(.lev):not(.incv):not(.svyv) #somedayView { display: block; }
+body:not(.tv):not(.bv):not(.sv):not(.blv):not(.mkv):not(.psv):not(.lkv):not(.ctv):not(.qav):not(.idv):not(.dtv):not(.bnv):not(.ldv):not(.smv):not(.eduv):not(.rpv):not(.jgv):not(.jcv):not(.mcv):not(.tkv):not(.wrv):not(.fnv):not(.gxv):not(.atv):not(.clv):not(.mtv):not(.lev):not(.incv):not(.svyv) #somedayView { display: block; }
 body:not(.mv) #somedayView { margin-top: -90px; padding-left: 284px; } /* 주간: main 아래 여백(120px) 안으로 당겨 붙이고, 왼쪽 주차 목록(260px) 피해서 main 칸 밑에 */
 @media (max-width: 860px) { body:not(.mv) #somedayView { padding-left: 20px; } }
 /* 🌱 언젠가 할 일 자리: PC(넓은 화면) = 주간·월간 오른쪽 칸(스크롤해도 따라옴), 폰 = 맨 위 */
@@ -2049,7 +2049,9 @@ async function savePrefs(next) {
 const segBox = document.querySelector(".seg div");
 const tabCols = () => segBox.style.setProperty("--tabcols", Math.ceil([...segBox.children].filter((b) => getComputedStyle(b).display !== "none").length / 2)); // 보이는 탭(역할마다 다름) 반씩 두 줄
 addEventListener("resize", tabCols);
-function applyTabOrder() { const o = prefs().tabs; if (!Array.isArray(o)) return; const bs = [...segBox.children]; for (const v of o) { const b = bs.find((x) => x.dataset.v === v); if (b) segBox.appendChild(b); } }
+const TAB0 = [...segBox.children].map((b) => b.dataset.v); // 원래 순서
+function applyTabOrder() { const o = prefs().tabs; if (!Array.isArray(o)) return; const at = (v) => [...segBox.children].find((x) => x.dataset.v === v); for (const v of o) { const b = at(v); if (b) segBox.appendChild(b); }
+  TAB0.forEach((v, i) => { if (i && !o.includes(v)) at(TAB0[i - 1]).after(at(v)); }); } // 순서를 저장한 뒤 새로 생긴 탭은 맨 위로 튀지 않게 원래 앞 탭 바로 뒤에
 // 끌기: 누른 채 움직이면 버튼이 손을 따라오고, 지나친 탭은 스르륵 비켜줌(FLIP). 놓으면 제자리에 붙고 저장. 마우스·펜만(터치는 가로 스크롤과 겹쳐서 안 함)
 let dt = null, dragged = false; // dt: {b, grab, from}
 const flip = (els, before) => els.forEach((el) => { const r = el.getBoundingClientRect(), o = before.get(el); if (!o) return; const dx = o.left - r.left, dy = o.top - r.top; if (!dx && !dy) return;
