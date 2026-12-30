@@ -252,6 +252,19 @@
     });
   }
 
+  // ═══ 📞 전화회신 현황 (cl) ═══ 최근 75일, 금요일은 쉼. [이름, 하루 연락 인원, 예약률, 나오는 요일(일0~토6)] — 수원점은 아직 연결 안 된 지점
+  DEMO.pk.call_meta = ["team_id"]; DEMO.pk.call_stats = ["team_id", "day", "name"]; t.call_stats = [];
+  t.call_meta = [T.en, T.jp, T.bs].map((team_id) => ({ team_id, pct: 5, min_people: 30, synced_at: at(0, "00:20") }));
+  const CALLS = { [T.bs]: [["영어", "일본어"], [["강이든", 14, .21, "12346"], ["김다인", 12, .03, "0246"], ["도하윤", 11, .02, "136"], ["박시우", 9, .055, "0123"], ["서나래", 8, .015, "46"], ["윤재이", 13, .12, "012346"], ["조은결", 3, .1, "6"]]],
+    [T.en]: [["영어", "한국어"], [["한지우", 10, .06, "1234"], ["윤서아", 9, .025, "0136"], ["이서연", 15, .19, "012346"], ["LINDA PARK", 6, .08, "24"]]], [T.jp]: [["일본어", "중국어"], [["류하린", 12, .02, "0124"], ["장시우", 9, .09, "136"], ["문예서", 7, .045, "0346"], ["박지훈", 14, .17, "12346"]]] };
+  for (const [team, [langs, people]] of Object.entries(CALLS)) for (let k = 0; k < 75; k++) {
+    const d = day(-k), w = new Date(d + "T00:00").getDay(), sum = { calls: 0, people: 0, booked: 0, langs: {} }; if (w === 5) continue;
+    people.forEach(([name, n, rate, days], i) => { if (!days.includes(w)) return;
+      const p = n + ((k * 7 + i * 3) % 5) - 2, before = Math.floor((k * n * rate) + i * .3), b = Math.min(p, Math.floor(((k + 1) * n * rate) + i * .3) - before), c = p + ((k + i) % 4), lg = b ? { [langs[(k + i) % 2]]: b } : {};
+      t.call_stats.push({ team_id: +team, day: d, name, calls: c, people: p, booked: b, langs: lg }); sum.calls += c; sum.people += p; sum.booked += b; for (const g in lg) sum.langs[g] = (sum.langs[g] ?? 0) + lg[g]; });
+    if (sum.calls) t.call_stats.push({ team_id: +team, day: d, name: "", ...sum, people: sum.people - (k % 3) }); // 여러 명이 연락한 사람은 한 번만
+  }
+
   // ═══ 📷 출석 스캔 (at) ═══ 서울일중점 5장 · 서울영어점 2장 · 부산점 1장
   const ROW = (read, name, phone, cls, table, state, act, why = "", role = "회원", res) => ({ role, read, name, phone, cls, table, state, act, why, ...(res ? { res } : {}) });
   const C1 = "일본어 회화 LV2 · 월수 19:40", C2 = "중국어 회화 LV1 · 화목 18:40";

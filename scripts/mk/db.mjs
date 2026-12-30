@@ -58,6 +58,12 @@ export async function insert(table, rows) {
   if (!r.ok) throw new Error(`${table} 넣기 실패 ${r.status}: ${await r.text()}`);
   return r.json();
 }
+// DB 함수 부르기
+export async function rpc(fn, args) {
+  const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: "POST", headers: H, body: JSON.stringify(args) });
+  if (!r.ok) throw new Error(`${fn} 실패 ${r.status}: ${await r.text()}`);
+  return r.json();
+}
 // Storage 올리기 (덮어쓰기). body 는 Buffer/Uint8Array
 export async function storagePut(bucket, path, body, contentType) {
   const r = await fetch(`${URL_}/storage/v1/object/${bucket}/${path.split("/").map(encodeURIComponent).join("/")}`, { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": contentType, "x-upsert": "true" }, body });

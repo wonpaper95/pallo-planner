@@ -1,0 +1,33 @@
+/* 📞 전화회신 현황 탭 (calls.js) */
+body:not(.clv) #clView { display: none; }
+#clView { max-width: 1080px; margin: 0 auto; padding: 16px 20px 100px; }
+#clView .clbar, #clView .clnav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+#clView .clbar h2, #clView h3 { margin: 0; } #clView h3 { font-size: 20px; }
+#clView select { padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; }
+#clView .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+#clView .mut { font-size: 13px; line-height: 1.6; color: var(--sub); }
+#clView .clnotice { padding: 12px 14px; margin-bottom: 12px; border-radius: 12px; font-size: 14px; line-height: 1.6; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); word-break: keep-all; }
+#clView .clseg, #clView .clmv { display: flex; gap: 4px; }
+#clView .clnav button { min-width: 44px; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font-size: 15px; }
+#clView .clnav button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; } #clView .clnav button:disabled { opacity: .35; }
+#clView .clsum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+#clView .clsum div { display: grid; gap: 2px; padding: 14px 6px; text-align: center; border-radius: 12px; background: var(--hover); }
+#clView .clsum b { font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; } #clView .clsum span { font-size: 13px; color: var(--sub); word-break: keep-all; }
+#clView .cltb { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+#clView .cltb :is(th, td) { padding: 10px 6px; text-align: center; } #clView .cltb :is(thead th:first-child, tbody th, tfoot th) { text-align: left; padding-left: 10px; }
+#clView .cltb thead th { font-size: 13px; font-weight: 600; color: var(--sub); border-bottom: 2px solid var(--line); word-break: keep-all; }
+#clView .cltb tbody tr { background: color-mix(in srgb, var(--h) 13%, var(--panel)); border-bottom: 1px solid var(--panel); } #clView .cltb tbody th { overflow-wrap: anywhere; }
+#clView .cltb tfoot :is(th, td) { font-weight: 700; border-top: 2px solid var(--line); }
+#clView .cltb .z { color: var(--sub); opacity: .6; } #clView .cllg { display: none; }
+#clView .cllow { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--orange); color: #1d1d1f; font-weight: 700; white-space: nowrap; }
+#clView .clpart { border-top: 1px solid var(--line); } #clView .clpart .clpart { margin-left: 12px; }
+#clView .clpart > summary { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; padding: 12px 4px; cursor: pointer; font-size: 15px; list-style: none; }
+#clView .clpart > summary b::before { content: "▸ "; color: var(--sub); } #clView .clpart[open] > summary b::before { content: "▾ "; } #clView summary::-webkit-details-marker { display: none; }
+#clView .clpart > summary span { color: var(--sub); font-size: 14px; } #clView .clpart > .cltb { margin-bottom: 12px; }
+#clView .clgoal { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-bottom: 10px; font-size: 14px; } #clView .clnone { padding: 20px 0; text-align: center; } #clView .clold { color: var(--text); font-weight: 600; }
+@media (max-width: 640px) { /* 폰: 언어 칸은 이름 밑 작은 줄로 옮겨 가로로 안 밀리게 */
+  #clView { padding: 12px 12px 100px; } #clView .card { padding: 14px 10px; }
+  #clView .cltb .lg { display: none; } #clView .cllg { display: block; word-break: keep-all; font-size: 12px; font-weight: 400; color: var(--sub); }
+  #clView .cltb { font-size: 14px; } #clView .cltb :is(th, td) { padding: 9px 3px; } #clView .cltb thead th { font-size: 12px; } #clView .cllow { padding: 2px 6px; }
+  #clView .clsum b { font-size: 24px; } #clView .clpart .clpart { margin-left: 0; padding-left: 6px; border-left: 3px solid var(--line); }
+}
