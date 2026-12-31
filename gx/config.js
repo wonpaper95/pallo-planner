@@ -3,10 +3,11 @@
 window.CONFIG = Object.assign(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
   ? { SUPABASE_URL: "http://127.0.0.1:54321", SUPABASE_ANON_KEY: "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH" }
   : { SUPABASE_URL: "https://macmini.tail3ae42c.ts.net", SUPABASE_ANON_KEY: "sb_publishable_7Q5o3-FwoYetpWQG0gQ4Wx_5uAxQBki" }, { // 12-15 맥미니 직접 설치로 이전 (옛 supabase.co 는 전송량 초과로 막힘)
-  INSTAGRAM_HANDLE: { "daegu-jpcn": "pallo_daegu_jpch", ulsan: "pallo_ulsan" }[new URLSearchParams(location.search).get("b")] || "pallo_daegu_dsr", // 링크 지점(?b=) 인스타, 없으면 대구 영어점
+  INSTAGRAM_HANDLE: { "daegu-jpcn": "pallo_daegu_jpch", ulsan: "pallo_ulsan", gumi: "pallo_gumi" }[new URLSearchParams(location.search).get("b")] || "pallo_daegu_dsr", // 링크 지점(?b=) 인스타, 없으면 대구 영어점
   BRANCHES: [
     { id: "daegu-en",   en: "Daegu · English (Dongseong-ro)",   ko: "대구 영어점" },
     { id: "daegu-jpcn", en: "Daegu · Japanese & Chinese",      ko: "대구 일본어·중국어점" },
     { id: "ulsan",      en: "Ulsan (Samsan)",                  ko: "울산점" },
+    { id: "gumi",       en: "Gumi (Okgye-dong)",               ko: "구미점" },
   ],
 });

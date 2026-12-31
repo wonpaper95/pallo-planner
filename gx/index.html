@@ -249,6 +249,8 @@ KC.default = {
   join: 'Apply below. We will contact you by phone or email to confirm your level and start date.',
   cancel: 'To cancel, message us at least 1 day before class.', notes: 'Please arrive 5 minutes early.',
 };
+// 구미점: 한국어 수업 시간표를 아직 못 받음 → 지어낸 시간 대신 '연락해서 정함'. 받으면 위 daegu-en 처럼 채우기
+KC.gumi = { ...KC.default, schedule: [['Korean Class', 'Days & time', 'we will arrange with you']], length: 'We will let you know when we contact you', location: 'Pallo Gumi · Okgye-dong', format: 'Offline, small group' };
 function renderKC() {
   const b = (member && member.branch) || DEEP_B || $('#f-basic select[name=branch]').value || 'daegu-en';
   const k = KC[b] || KC.default;
