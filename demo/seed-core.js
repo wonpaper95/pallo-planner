@@ -42,7 +42,7 @@
 
   // 서버가 채워 주는 값(로그인한 대표 기준) + 서버 트리거 흉내
   const D = DEMO.defaults, H = DEMO.hooks;
-  D.tasks = () => ({ user_id: U.boss, title: "", note: "", done: false, sort: Date.now() / 1000, deadline: null, remind_min: 60, deadline_log: [], notified_at: null, important: false, must_do: false, start_time: null, estimate_min: null, spent_sec: 0, started_at: null, countdown: false, assigned_by: null, assign_log: [], refs: [] });
+  D.tasks = () => ({ user_id: U.boss, title: "", note: "", done: false, sort: Date.now() / 1000, deadline: null, remind_min: 60, deadline_log: [], notified_at: null, important: false, must_do: false, start_time: null, start_remind_min: 30, start_notified_at: null, estimate_min: null, spent_sec: 0, started_at: null, countdown: false, assigned_by: null, assign_log: [], refs: [] });
   D.someday = () => ({ user_id: U.boss, done: false, refs: [] });
   D.feedback = () => ({ user_id: U.boss, kind: "bug", status: "new", photos: [] });
   D.app_updates = () => ({ created_by: U.boss, feedback_id: null, to_all: true, to_author: true });
@@ -181,7 +181,7 @@
   // ── ✅ 할 일 (대표 + 매니저들 — 👀 매니저 화면 보기에서 그대로 보임) ──
   let tid = 0;
   const TK = (user, d, title, o = {}) => ({ id: ++tid, user_id: user, day: d, title, note: "", done: false, sort: tid, deadline: null, remind_min: 60, deadline_log: [], notified_at: null, created_at: iso(plus(d, -3), "09:00"),
-    important: false, must_do: false, start_time: null, estimate_min: null, spent_sec: 0, started_at: null, countdown: false, assigned_by: null, assign_log: [], assign_notified_at: null, refs: [], ...o });
+    important: false, must_do: false, start_time: null, start_remind_min: 30, start_notified_at: null, estimate_min: null, spent_sec: 0, started_at: null, countdown: false, assigned_by: null, assign_log: [], assign_notified_at: null, refs: [], ...o });
   const tasks = [];
   const BOSS_POOL = ["지점별 지난주 매출 확인", "광고 성과 시트 점검", "신규 매니저 면접 일정 정리", "교재 인쇄 발주 확인", "블로그 발행 현황 보기", "회원 후기 이벤트 문구 검토", "거래처 견적서 회신하기",
     "리더 현황 주간 점검", "수강생 재등록률 확인", "세무 자료 정리해서 전달", "운영 매뉴얼 고칠 곳 메모", "지점 매니저와 15분 통화", "경쟁 학원 이벤트 살펴보기", "인스타 게시물 시안 확인", "비품 구매 내역 승인",
@@ -367,6 +367,7 @@
   rpc.my_team = () => curTeam();
   rpc.assistant_team = () => null;
   rpc.vapid_public = () => null;
+  rpc.siri_status = () => []; rpc.siri_link = () => "demo".repeat(16); rpc.siri_unlink = () => null;
   rpc.kakao_status = () => [{ me: false, sender: false, receiver: null }];
   rpc.team_people = () => rows("profiles").map((p) => ({ user_id: p.user_id, name: p.name, team_id: p.team_id, role: p.role, has_phone: !!p.phone })).sort((a, b) => a.name.localeCompare(b.name, "ko"));
   rpc.manager_list = () => rows("profiles").filter((p) => p.role === "manager").map((p) => ({ user_id: p.user_id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "ko"));

@@ -240,6 +240,12 @@ body.off-drag .grip, body.off-star .star { visibility: hidden; overflow: hidden;
 .pop .grid button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .pop .own { display: flex; gap: 6px; margin-top: 8px; }
 .pop .own input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
+.pop .stal { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; color: var(--text); }
+.pop .stal select { width: auto; flex: 1; max-width: 150px; padding: 7px 8px; font-size: 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+#siriDlg h3 { margin: 0 0 10px; } #siriDlg .ex { margin: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--blue) 10%, var(--bg)); line-height: 1.7; } #siriDlg .ex span { font-size: 14px; } #siriDlg .ex i { font-style: normal; font-weight: 700; }
+#siriDlg .note { margin: 10px 0 0; font-size: 14px; } #siriDlg ol { margin: 14px 0 0; padding-left: 22px; line-height: 1.5; } #siriDlg li { margin-bottom: 12px; padding-left: 4px; } #siriDlg li b { white-space: nowrap; }
+#siriDlg li .btn { display: block; width: 100%; box-sizing: border-box; text-align: center; text-decoration: none; padding: 11px 12px; } #siriDlg li .btn.off { opacity: .45; } #siriDlg li input { margin-top: 6px; font-size: 13px; } #siriDlg li small { display: block; margin-top: 4px; font-size: 13px; color: var(--sub); }
+#siriDlg .foot { display: flex; align-items: center; gap: 8px; font-size: 14px; } #siriDlg .foot span { flex: 1; } #siriDlg .foot button { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); }
 .pop .clear { margin-top: 8px; width: 100%; padding: 6px 0; color: var(--red); font-size: 13px; }
 .tm.run { background: var(--green); border-color: var(--green); color: #fff; } .tm.run b { color: #fff; }
 .tm.over { background: var(--red); border-color: var(--red); color: #fff; } .tm.over b { color: #fff; }
@@ -2027,9 +2033,18 @@ function quickBtns(t) {
 // 🕐 시작시간 = 할 일 제목 맨 앞 굵은 배지 (11-26 사용자: 앞부분에·더 잘 보이게). 누르면 시간 고르기
 const stBadge = (t) => { const st = t.start_time?.slice(0, 5); return st ? `<button class="stt" data-act="start" title="업무 시작시간 (누르면 바꾸기)">🕐 ${st}</button>` : ""; };
 let popFor = null;
+// 🕐 시작 N분 전 알람 (기본 30분 전, 서버 0117). 폰으로 오려면 [🔔 알람 켜기]가 켜져 있어야 함
+const START_AL = [["", "알람 없음"], ["0", "시작할 때"], ["10", "10분 전"], ["30", "30분 전"], ["60", "1시간 전"]];
+const startAlHtml = (t) => `<label class="stal">🔔 알람<select data-stal>${START_AL.map(([v, l]) => `<option value="${v}" ${v === String(t.start_remind_min ?? "") ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+function startSaid(t) { // 저장 뒤 안내: 언제 알람이 오는지
+  if (!t?.start_time) return;
+  const hm = t.start_time.slice(0, 5), al = START_AL.find(([v]) => v && +v === t.start_remind_min);
+  toast(t.start_remind_min == null ? `🕐 ${hm} · 알람 없음` : t.start_notified_at ? `🕐 ${hm} · 알람 시각이 지나서 안 울려요`
+    : $("#pushBtn").textContent.includes("켜짐") ? `🔔 ${hm} ${al?.[1] ?? `${t.start_remind_min}분 전`}${al?.[0] === "0" ? "" : "에"} 알람이 와요` : `🕐 ${hm} · 알람을 받으려면 [🔔 알람 켜기]를 눌러 주세요`);
+}
 function openPop(anchor, t, kind) {
   const pop = $("#pop");
-  pop.innerHTML = pickHtml(t, kind, assignedToMe(t));
+  pop.innerHTML = pickHtml(t, kind, assignedToMe(t)) + (kind === "start" ? startAlHtml(t) : "");
   pop.classList.toggle("dlpop", kind === "dl");
   placePop(pop, anchor);
   popFor = { t, kind, at: Date.now() };
@@ -2098,6 +2113,7 @@ function openPrefs(anchor) {
       ? `<span style="color:var(--green)">→ ${esc(kakaoSender)} ✓ <button id="senderOff" style="color:var(--sub);font-size:12px;margin-left:6px">끊기</button></span>`
       : `<button id="senderOn" style="color:var(--accent);font-weight:600">연결하기</button>`}</div>`)
     + `<label class="tg">✏️ 내 이름<input id="myName" value="${esc(myName)}" maxlength="30" style="width:130px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg)"></label>`
+    + `<button id="siriBtn" class="tg" style="display:block;width:100%;text-align:left;padding:7px 2px;border-top:1px solid var(--line);font-size:14px">🎙️ 시리로 일정 넣기 (아이폰)</button>`
     + `<button id="pwBtn" class="tg" style="display:block;width:100%;text-align:left;padding:7px 2px;border-top:1px solid var(--line);font-size:14px">🔑 비밀번호 바꾸기</button>`
     + `<a class="tg" href="widget.html" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none">💻 맥북 위젯 열기 ↗</a>`;
   pop.classList.remove("hidden");
@@ -2108,6 +2124,11 @@ function openPrefs(anchor) {
 }
 $("#prefBtn").onclick = (e) => popFor?.kind === "prefs" ? closePop() : openPrefs(e.currentTarget);
 $("#pop").addEventListener("change", async (e) => {
+  if (e.target.dataset.stal !== undefined) { // 🕐 시작 전 알람만 바꿈 (시각은 그대로)
+    const { t } = popFor, d = await save(t.id, { start_remind_min: e.target.value === "" ? null : +e.target.value }); if (!d) return;
+    if (popFor?.t === t) popFor.t = { ...t, ...d };
+    return startSaid(d);
+  }
   if (e.target.id === "myName") {
     const { error } = await sb.rpc("rename_me", { p_name: e.target.value });
     if (fail(error)) { e.target.value = myName; return; }
@@ -2131,6 +2152,7 @@ $("#pop").onclick = async (e) => {
   const sk = e.target.closest(".skins button"); // 🎨 디자인 고르기 → 계정에 저장(폰·노트북 같이)
   if (sk) { plannerSkin.set(sk.dataset.skin); await savePrefs({ ...prefs(), skin: sk.dataset.skin }); return openPrefs($("#prefBtn")); }
   if (e.target.id === "pwBtn") { closePop(); return openPwDlg(); }
+  if (e.target.id === "siriBtn") { closePop(); return SIRI.open(); }
   const KA = { kakaoOn: "start", kakaoOff: "unlink", senderOn: "start_sender", senderOff: "unlink_sender" }[e.target.id];
   if (KA) { // 💬 카카오 로그인 다녀오면 ?kakao=… 로 돌아옴. 업무폰 계정은 카카오 로그인 화면에서 업무폰 아이디로
     if (KA.startsWith("unlink") && !confirm(KA === "unlink" ? "나에게 보내기를 끊을까요?" : "업무폰 계정 연결을 끊을까요? (나에게 보내기·푸시는 그대로)")) return;
@@ -2146,8 +2168,9 @@ $("#pop").onclick = async (e) => {
   const { t, kind } = popFor, b = e.target.closest("button"); if (!b) return;
   const patch = pickPatch(t, kind, b, $("#pop")); if (!patch) return;
   closePop();
-  if (await save(t.id, patch)) { if (patch.countdown && !t.started_at && !t.done) return toggleTimer({ ...t, ...patch }); // '네' 고르면 바로 카운트다운 시작
-    renderWeek(); if (kind === "dl") toast(patch.deadline ? `📅 ${fmtDl(patch.deadline)}까지` : "데드라인을 지웠어요"); }
+  const d = await save(t.id, patch);
+  if (d) { if (patch.countdown && !t.started_at && !t.done) return toggleTimer({ ...t, ...patch }); // '네' 고르면 바로 카운트다운 시작
+    renderWeek(); if (kind === "start") startSaid(d); if (kind === "dl") toast(patch.deadline ? `📅 ${fmtDl(patch.deadline)}까지` : "데드라인을 지웠어요"); }
 };
 document.addEventListener("pointerdown", (e) => { if (popFor && !e.target.closest("#pop, [data-act=est], [data-act=start], [data-act=dl], #prefBtn")) closePop(); });
 document.addEventListener("keydown", (e) => e.key === "Escape" && closePop());
@@ -2462,7 +2485,7 @@ function openSheet(t, focusDl) {
   $("#sRemind").value = t.remind_min ?? "";
   $("#sNote").value = t.note;
   $("#sEst").value = t.estimate_min ?? "";
-  $("#sStart").innerHTML = startPickHtml(t);
+  $("#sStart").innerHTML = startPickHtml(t) + startAlHtml(t);
   document.querySelectorAll("#sMarks button").forEach((b) => b.classList.toggle("on", !!t[b.dataset.mk]));
   $("#sSpent").textContent = hms(elapsed(t), true);
   $("#sTimer").textContent = t.started_at ? "⏸ 정지" : "▶ 시작";
@@ -2490,8 +2513,9 @@ $("#sNote").onchange = () => sheetSave({ note: $("#sNote").value });
 $("#sStart").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const v = b.dataset.own !== undefined ? $("#sStart input").value : b.dataset.v;
-  if (v !== undefined) sheetSave({ start_time: v || null });
+  if (v !== undefined) sheetSave({ start_time: v || null }).then(() => startSaid(cur()));
 };
+$("#sStart").onchange = (e) => { if (e.target.dataset.stal !== undefined) sheetSave({ start_remind_min: e.target.value === "" ? null : +e.target.value }).then(() => startSaid(cur())); };
 $("#sEst").onchange = () => sheetSave({ estimate_min: +$("#sEst").value > 0 ? Math.round(+$("#sEst").value) : null });
 $("#sEstQ").onclick = (e) => { if (e.target.dataset.m === undefined) return; $("#sEst").value = e.target.dataset.m; $("#sEst").onchange(); };
 $("#sTimer").onclick = () => toggleTimer(cur());
@@ -2577,7 +2601,7 @@ $("#pushBtn").onclick = async () => {
   }
   const { error } = await sb.from("push_subs").upsert({ endpoint: sub.endpoint, user_id: me.id, sub: sub.toJSON() });
   if (fail(error)) return;
-  await reg.showNotification("🔔 알람이 켜졌어요", { body: "데드라인 알람이 이 기기로 와요", icon: "icon-192.png" });
+  await reg.showNotification("🔔 알람이 켜졌어요", { body: "시작 전·마감 전 알람이 이 기기로 와요", icon: "icon-192.png" });
   pushButton();
 };
 
@@ -2615,6 +2639,7 @@ document.addEventListener("DOMContentLoaded", boot); // 아래 <script src> 가 
 <script src="post.js?v=202612311521"></script>
 <script src="idea.js?v=202612311521"></script>
 <script src="someday.js?v=202612311521"></script>
+<script src="siri.js?v=202612311521"></script>
 <script src="contacts.js?v=202612311521"></script>
 <script src="refs.js?v=202612311521"></script>
 <script src="sim-merge.js?v=202612311521"></script>
